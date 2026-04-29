@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画像加工スタジオ - くまらぼ</title>
+<meta name="description" content="画像の高画質化・サイズ変更・切り抜き・回転が無料でできるブラウザ完結の画像編集ツール。8K対応。ブログのアイキャッチ作成に最適。">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,700;0,900;1,400&family=Noto+Serif+JP:wght@400;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --ink: #0a0a0a;
+    --paper: #f4f1ea;
+    --paper-dark: #e8e3d6;
+    --accent: #c8102e;
+    --accent-dim: #8a0a1f;
+    --line: #1a1a1a;
+    --muted: #6b6862;
+  }
+
+  html, body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle at 1px 1px, rgba(0,0,0,0.08) 1px, transparent 0);
+    background-size: 24px 24px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ===== 広告枠 ===== */
+  .ad-slot {
+    width: 100%;
+    background: var(--paper-dark);
+    border: 1px dashed var(--muted);
+    text-align: center;
+    padding: 8px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+    min-height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ad-bottom { margin-top: 40px; }
+
+  /* ===== ヘッダー ===== */
+  header {
+    position: relative;
+    z-index: 2;
+    padding: 32px 40px 24px;
+    border-bottom: 2px solid var(--ink);
+    background: var(--paper);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .logo-block { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .logo {
+    font-family: 'Noto Serif JP', serif;
+    font-weight: 900;
+    font-size: clamp(32px, 5vw, 56px);
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+  }
+  .logo .accent { color: var(--accent); }
+  .tagline {
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    border-left: 2px solid var(--accent);
+    padding-left: 12px;
+    font-weight: 500;
+  }
+  .meta {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-align: right;
+  }
+  .meta strong {
+    color: var(--ink);
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'Noto Serif JP', serif;
+  }
+
+  /* ===== メイン ===== */
+  main {
+    position: relative;
+    z-index: 2;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 32px;
+  }
+
+  /* ===== アップロード ===== */
+  .upload-zone {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    margin-bottom: 32px;
+    box-shadow: 8px 8px 0 var(--ink);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .upload-zone:hover { transform: translate(-2px, -2px); box-shadow: 10px 10px 0 var(--ink); }
+  .upload-zone.dragging { background: var(--paper-dark); transform: translate(-4px, -4px); box-shadow: 12px 12px 0 var(--accent); }
+  .upload-label { display: block; padding: 48px 32px; text-align: center; cursor: pointer; }
+  .upload-icon { font-family: 'Noto Serif JP', serif; font-size: 64px; line-height: 1; margin-bottom: 16px; color: var(--accent); }
+  .upload-title { font-family: 'Noto Serif JP', serif; font-size: 26px; font-weight: 900; margin-bottom: 8px; }
+  .upload-sub { font-size: 13px; color: var(--muted); }
+  #file-input { display: none; }
+
+  /* ===== エディター ===== */
+  .editor { display: none; }
+  .editor.active { display: block; }
+
+  /* タブ */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    overflow-x: auto;
+  }
+  .tab {
+    flex: 1;
+    min-width: 130px;
+    padding: 18px 16px;
+    background: var(--paper);
+    color: var(--ink);
+    border: none;
+    border-right: 1px solid var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .tab:last-child { border-right: none; }
+  .tab:hover { background: var(--paper-dark); }
+  .tab.active { background: var(--ink); color: var(--paper); }
+  .tab-icon { font-size: 18px; margin-right: 6px; vertical-align: middle; }
+
+  /* パネル */
+  .panel {
+    display: none;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 24px 28px;
+    border: 2px solid var(--ink);
+    border-top: none;
+    box-shadow: 8px 8px 0 var(--accent);
+    margin-bottom: 24px;
+  }
+  .panel.active { display: block; }
+
+  .panel-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 700px) { .panel-grid { grid-template-columns: 1fr; } }
+  .panel-grid.single { grid-template-columns: 1fr; }
+
+  .ctrl-group label.ctrl-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--paper-dark);
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  .preset-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .preset-btn {
+    background: transparent;
+    color: var(--paper);
+    border: 1px solid var(--paper);
+    padding: 9px 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { background: var(--paper); color: var(--ink); }
+  .preset-btn.active { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+  .num-input {
+    background: transparent;
+    color: var(--paper);
+    border: 1px solid var(--paper);
+    padding: 8px 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    width: 110px;
+  }
+  .num-input:focus { outline: none; border-color: var(--accent); }
+
+  .input-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .input-row span { font-size: 13px; color: var(--paper-dark); }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--paper-dark);
+    cursor: pointer;
+  }
+  .checkbox-row input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 16px;
+    border-top: 1px solid var(--muted);
+    font-size: 12px;
+    color: var(--paper-dark);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .info-row strong { color: var(--paper); font-weight: 700; }
+
+  .help-text {
+    font-size: 11px;
+    color: var(--paper-dark);
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+
+  .action-btn {
+    background: var(--accent);
+    color: var(--paper);
+    border: none;
+    padding: 14px 28px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .action-btn:hover { background: var(--accent-dim); }
+  .action-btn:disabled { background: var(--muted); cursor: not-allowed; }
+  .action-btn.secondary {
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+  }
+  .action-btn.secondary:hover { background: var(--ink); color: var(--paper); border-color: var(--paper); }
+
+  /* ===== プレビュー ===== */
+  .preview-section {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 8px 8px 0 var(--ink);
+    margin-bottom: 24px;
+  }
+  .preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--ink);
+    background: var(--paper);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .preview-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 20px;
+    font-weight: 900;
+  }
+  .preview-hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .preview-area {
+    position: relative;
+    width: 100%;
+    background: #1a1a1a;
+    background-image:
+      linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+      linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+      linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, 10px 0px;
+    overflow: hidden;
+    user-select: none;
+    aspect-ratio: 16 / 10;
+  }
+  .preview-canvas {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .preview-canvas img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* 切り抜きオーバーレイ */
+  .crop-overlay {
+    position: absolute;
+    border: 2px solid var(--paper);
+    box-shadow: 0 0 0 9999px rgba(0,0,0,0.6);
+    cursor: move;
+    display: none;
+  }
+  .crop-overlay.active { display: block; }
+  .crop-overlay::before, .crop-overlay::after {
+    content: '';
+    position: absolute;
+  }
+  .crop-overlay::before {
+    left: 33.33%; right: 33.33%; top: 0; bottom: 0;
+    border-left: 1px solid rgba(255,255,255,0.4);
+    border-right: 1px solid rgba(255,255,255,0.4);
+  }
+  .crop-overlay::after {
+    top: 33.33%; bottom: 33.33%; left: 0; right: 0;
+    border-top: 1px solid rgba(255,255,255,0.4);
+    border-bottom: 1px solid rgba(255,255,255,0.4);
+  }
+  .crop-handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border: 2px solid var(--paper);
+  }
+  .crop-handle.tl { top: -8px; left: -8px; cursor: nwse-resize; }
+  .crop-handle.tr { top: -8px; right: -8px; cursor: nesw-resize; }
+  .crop-handle.bl { bottom: -8px; left: -8px; cursor: nesw-resize; }
+  .crop-handle.br { bottom: -8px; right: -8px; cursor: nwse-resize; }
+
+  /* 比較スライダー */
+  .compare-wrap {
+    position: relative;
+    width: 100%;
+    background: #000;
+    overflow: hidden;
+    user-select: none;
+    aspect-ratio: 16 / 10;
+    display: none;
+  }
+  .compare-wrap.active { display: block; }
+  .compare-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .compare-overlay {
+    position: absolute;
+    inset: 0;
+    width: 50%;
+    overflow: hidden;
+  }
+  .compare-overlay img {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .compare-handle {
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 50%;
+    width: 3px;
+    background: var(--paper);
+    cursor: ew-resize;
+    transform: translateX(-50%);
+    box-shadow: 0 0 0 1px var(--ink);
+    z-index: 3;
+  }
+  .compare-handle::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 48px; height: 48px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .compare-handle::after {
+    content: '⇔';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--ink);
+    z-index: 1;
+  }
+  .compare-label {
+    position: absolute;
+    top: 12px;
+    padding: 6px 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    z-index: 2;
+  }
+  .label-before { left: 12px; }
+  .label-after { right: 12px; background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+  /* ===== 統計 ===== */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--ink);
+    border: 2px solid var(--ink);
+    margin-bottom: 24px;
+  }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--paper); padding: 16px; text-align: center; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+  .stat-value { font-family: 'Noto Serif JP', serif; font-size: 20px; font-weight: 900; }
+  .stat-value.accent { color: var(--accent); }
+
+  /* ===== ダウンロード ===== */
+  .download-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .download-row .action-btn { flex: 1; min-width: 180px; }
+
+  /* ===== ステータス ===== */
+  .status {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 24px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 2px solid var(--accent);
+    box-shadow: 6px 6px 0 var(--accent);
+    z-index: 100;
+    transition: transform 0.3s;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .status.show { transform: translateX(-50%) translateY(0); }
+
+  /* ===== 使い方ガイド ===== */
+  .guide {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 24px 28px;
+    margin-bottom: 32px;
+  }
+  .guide-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 22px;
+    font-weight: 900;
+    margin-bottom: 16px;
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 8px;
+    display: inline-block;
+  }
+  .guide-steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 700px) { .guide-steps { grid-template-columns: repeat(2, 1fr); } }
+  .guide-step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .step-num {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    min-width: 28px;
+  }
+  .step-text {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .step-text strong { font-weight: 700; display: block; margin-bottom: 4px; font-size: 13px; }
+
+  /* ===== フッター ===== */
+  footer {
+    position: relative;
+    z-index: 2;
+    border-top: 2px solid var(--ink);
+    padding: 24px 40px;
+    margin-top: 60px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer .accent { color: var(--accent); font-family: 'Noto Serif JP', serif; font-weight: 900; }
+
+  .progress {
+    width: 100%;
+    height: 4px;
+    background: var(--muted);
+    margin-top: 12px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress.active { display: block; }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 20px; }
+    main { padding: 24px 16px; }
+    .upload-label { padding: 32px 16px; }
+    .panel { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ad-slot" id="ad-top">広告枠 &nbsp;·&nbsp; AdSense</div>
+
+<header>
+  <div class="logo-block">
+    <h1 class="logo">画像加工<span class="accent">スタジオ</span></h1>
+    <span class="tagline">ブラウザで完結する画像編集ツール</span>
+  </div>
+  <div class="meta">
+    <strong>くまらぼ</strong>
+    高画質化・サイズ変更・切り抜き
+  </div>
+</header>
+
+<main>
+
+  <!-- 使い方ガイド -->
+  <div class="guide">
+    <h2 class="guide-title">かんたん4ステップ</h2>
+    <div class="guide-steps">
+      <div class="guide-step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>画像を選ぶ</strong>下のエリアにドラッグするか、クリックして選択</div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>機能を選ぶ</strong>高画質化・サイズ変更・切り抜き・回転から</div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>編集する</strong>プリセットを使えばクリック1つでOK</div>
+      </div>
+      <div class="guide-step">
+        <div class="step-num">4</div>
+        <div class="step-text"><strong>保存する</strong>PNGまたはJPGでダウンロード</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- アップロード -->
+  <div class="upload-zone" id="drop-zone">
+    <label class="upload-label" for="file-input">
+      <div class="upload-icon">⬆</div>
+      <div class="upload-title">画像をアップロード</div>
+      <div class="upload-sub">ここにドラッグ&ドロップ、またはクリックして選択 ／ JPG・PNG・WebP対応</div>
+    </label>
+    <input type="file" id="file-input" accept="image/*">
+  </div>
+
+  <!-- エディター -->
+  <div class="editor" id="editor">
+
+    <!-- タブ -->
+    <div class="tabs">
+      <button class="tab active" data-tab="upscale"><span class="tab-icon">▲</span>高画質化</button>
+      <button class="tab" data-tab="resize"><span class="tab-icon">⇲</span>サイズ変更</button>
+      <button class="tab" data-tab="crop"><span class="tab-icon">⊡</span>切り抜き</button>
+      <button class="tab" data-tab="rotate"><span class="tab-icon">↻</span>回転・反転</button>
+    </div>
+
+    <!-- 高画質化 -->
+    <div class="panel active" data-panel="upscale">
+      <div class="panel-grid">
+        <div class="ctrl-group">
+          <label class="ctrl-label">解像度を選ぶ</label>
+          <div class="preset-buttons" id="up-presets">
+            <button class="preset-btn" data-w="1920" data-h="1080">フルHD</button>
+            <button class="preset-btn" data-w="2560" data-h="1440">2K</button>
+            <button class="preset-btn" data-w="3840" data-h="2160">4K</button>
+            <button class="preset-btn active" data-w="7680" data-h="4320">8K</button>
+          </div>
+          <div class="help-text">数字が大きいほど高画質になりますが、処理時間も長くなります。</div>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label">仕上がりの種類</label>
+          <div class="preset-buttons" id="up-algos">
+            <button class="preset-btn active" data-algo="lanczos">標準（おすすめ）</button>
+            <button class="preset-btn" data-algo="bicubic">なめらか</button>
+            <button class="preset-btn" data-algo="sharp">くっきり</button>
+          </div>
+          <div class="help-text">迷ったら「標準」のままでOK。輪郭を強調したいなら「くっきり」を。</div>
+        </div>
+      </div>
+      <div class="info-row">
+        <span>元のサイズ：<strong id="up-orig">—</strong></span>
+        <span>仕上がりサイズ：<strong id="up-target">7680 × 4320</strong></span>
+        <button class="action-btn" id="upscale-btn">▶ 高画質化を実行</button>
+      </div>
+      <div class="progress" id="up-progress"><div class="progress-bar" id="up-progress-bar"></div></div>
+    </div>
+
+    <!-- サイズ変更 -->
+    <div class="panel" data-panel="resize">
+      <div class="panel-grid">
+        <div class="ctrl-group">
+          <label class="ctrl-label">サイズを直接入力（ピクセル）</label>
+          <div class="input-row">
+            <input type="number" class="num-input" id="rs-w" placeholder="横幅">
+            <span>×</span>
+            <input type="number" class="num-input" id="rs-h" placeholder="高さ">
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="rs-lock" checked>
+            縦横の比率を保つ
+          </label>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label">SNS・ブログ用プリセット</label>
+          <div class="preset-buttons" id="rs-presets">
+            <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
+            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦</button>
+            <button class="preset-btn" data-w="1920" data-h="1080">YouTube サムネ</button>
+            <button class="preset-btn" data-w="1500" data-h="500">X（Twitter）ヘッダー</button>
+            <button class="preset-btn" data-w="1200" data-h="630">ブログ アイキャッチ</button>
+            <button class="preset-btn" data-w="400" data-h="400">プロフィール画像</button>
+          </div>
+        </div>
+      </div>
+      <div class="info-row">
+        <span>現在のサイズ：<strong id="rs-orig">—</strong></span>
+        <button class="action-btn" id="resize-btn">▶ サイズを変更</button>
+      </div>
+    </div>
+
+    <!-- 切り抜き -->
+    <div class="panel" data-panel="crop">
+      <!-- モード切替 -->
+      <div class="ctrl-group" style="margin-bottom: 20px;">
+        <label class="ctrl-label">切り抜き方法を選ぶ</label>
+        <div class="preset-buttons" id="crop-modes">
+          <button class="preset-btn active" data-mode="ratio">📐 比率で切り抜く</button>
+          <button class="preset-btn" data-mode="size">📏 サイズで切り抜く</button>
+        </div>
+        <div class="help-text" id="crop-mode-help">「比率で切り抜く」は形だけ決めて自由なサイズで切り取り。「サイズで切り抜く」は最終的なピクセルサイズを決めて切り抜きます。</div>
+      </div>
+
+      <!-- 比率モード -->
+      <div class="panel-grid single" id="crop-ratio-mode">
+        <div class="ctrl-group">
+          <label class="ctrl-label">切り抜く形を選ぶ</label>
+          <div class="preset-buttons" id="crop-presets">
+            <button class="preset-btn active" data-ratio="free">自由</button>
+            <button class="preset-btn" data-ratio="1">正方形（1:1）</button>
+            <button class="preset-btn" data-ratio="1.7777">横長 16:9</button>
+            <button class="preset-btn" data-ratio="0.5625">縦長 9:16</button>
+            <button class="preset-btn" data-ratio="0.8">Instagram 4:5</button>
+            <button class="preset-btn" data-ratio="1.9047">ブログ 1.91:1</button>
+            <button class="preset-btn" data-ratio="1.5">写真 3:2</button>
+            <button class="preset-btn" data-ratio="1.3333">テレビ 4:3</button>
+          </div>
+          <div class="help-text">プレビュー画像の上の白い枠をドラッグして範囲を調整できます。四隅の赤い四角を引っ張るとサイズ変更できます。</div>
+        </div>
+      </div>
+
+      <!-- サイズモード -->
+      <div class="panel-grid" id="crop-size-mode" style="display:none;">
+        <div class="ctrl-group">
+          <label class="ctrl-label">仕上がりサイズを直接入力（ピクセル）</label>
+          <div class="input-row">
+            <input type="number" class="num-input" id="cs-w" placeholder="横幅" value="1200">
+            <span>×</span>
+            <input type="number" class="num-input" id="cs-h" placeholder="高さ" value="630">
+          </div>
+          <div class="help-text">この数値の画像が直接出力されます。リサイズ不要！</div>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label">よく使うサイズ</label>
+          <div class="preset-buttons" id="cs-presets">
+            <button class="preset-btn active" data-w="1200" data-h="630">ブログ アイキャッチ</button>
+            <button class="preset-btn" data-w="1920" data-h="1080">YouTube サムネ</button>
+            <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
+            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦</button>
+            <button class="preset-btn" data-w="1080" data-h="1920">ストーリー 9:16</button>
+            <button class="preset-btn" data-w="1500" data-h="500">X ヘッダー</button>
+            <button class="preset-btn" data-w="800" data-h="600">ブログ 本文用</button>
+            <button class="preset-btn" data-w="400" data-h="400">アイコン</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-row">
+        <span>切り抜き範囲：<strong id="crop-info">—</strong></span>
+        <span id="crop-output-info" style="display:none;">出力サイズ：<strong id="crop-output">—</strong></span>
+        <button class="action-btn" id="crop-btn">▶ 切り抜きを実行</button>
+      </div>
+    </div>
+
+    <!-- 回転・反転 -->
+    <div class="panel" data-panel="rotate">
+      <div class="panel-grid single">
+        <div class="ctrl-group">
+          <label class="ctrl-label">回転・反転の操作</label>
+          <div class="preset-buttons">
+            <button class="preset-btn" id="rot-left">↺ 左に90度</button>
+            <button class="preset-btn" id="rot-right">↻ 右に90度</button>
+            <button class="preset-btn" id="rot-180">180度回転</button>
+            <button class="preset-btn" id="flip-h">⇋ 左右を反転</button>
+            <button class="preset-btn" id="flip-v">⇵ 上下を反転</button>
+          </div>
+          <div class="help-text">ボタンを押すと即座に画像が変化します。元に戻したい場合は下の「1つ戻す」ボタンを使ってください。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- プレビュー -->
+    <div class="preview-section">
+      <div class="preview-header">
+        <h2 class="preview-title" id="preview-title">プレビュー</h2>
+        <span class="preview-hint" id="preview-hint">編集中の画像</span>
+      </div>
+      <div class="preview-area" id="preview-area">
+        <div class="preview-canvas" id="preview-canvas">
+          <img id="preview-img" alt="プレビュー">
+        </div>
+        <div class="crop-overlay" id="crop-overlay">
+          <div class="crop-handle tl"></div>
+          <div class="crop-handle tr"></div>
+          <div class="crop-handle bl"></div>
+          <div class="crop-handle br"></div>
+        </div>
+        <div class="compare-wrap" id="compare-wrap">
+          <img class="compare-img" id="img-after" alt="加工後">
+          <div class="compare-overlay" id="overlay">
+            <img id="img-before" alt="加工前">
+          </div>
+          <span class="compare-label label-before">加工前</span>
+          <span class="compare-label label-after">加工後</span>
+          <div class="compare-handle" id="compare-handle"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 統計 -->
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">元のサイズ</div>
+        <div class="stat-value" id="stat-orig">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">現在のサイズ</div>
+        <div class="stat-value accent" id="stat-current">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">拡大率</div>
+        <div class="stat-value" id="stat-scale">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">保存形式</div>
+        <div class="stat-value" id="stat-format">—</div>
+      </div>
+    </div>
+
+    <!-- ダウンロード -->
+    <div class="download-row">
+      <button class="action-btn" id="download-png">↓ PNGで保存</button>
+      <button class="action-btn secondary" id="download-jpg">↓ JPGで保存</button>
+      <button class="action-btn secondary" id="undo-btn">↺ 1つ戻す</button>
+      <button class="action-btn secondary" id="reset-btn">⟲ 最初からやり直す</button>
+    </div>
+
+  </div>
+
+</main>
+
+<div class="ad-slot ad-bottom" id="ad-bottom">広告枠 &nbsp;·&nbsp; AdSense</div>
+
+<footer>
+  <span class="accent">くまらぼ</span> 画像加工スタジオ &nbsp;·&nbsp; ブラウザの中だけで処理 ／ アップロードした画像はサーバーに送信されません
+</footer>
+
+<div class="status" id="status"></div>
+
+<script>
+// ============================================================
+// 画像加工スタジオ
+// ============================================================
+
+const $ = (id) => document.getElementById(id);
+
+// 状態管理
+let originalImage = null;
+let originalCanvas = null;
+let currentCanvas = null;
+let history = [];
+let beforeUpscaleSrc = null;
+
+let upTargetW = 7680, upTargetH = 4320;
+let upAlgo = 'lanczos';
+
+let cropRatio = 'free';
+let cropBox = { x: 0, y: 0, w: 0, h: 0 };
+let cropDragging = null;
+let cropStart = null;
+
+let currentTab = 'upscale';
+
+// ============ ファイル入力 ============
+const fileInput = $('file-input');
+const dropZone = $('drop-zone');
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) loadImage(file);
+});
+
+['dragenter', 'dragover'].forEach(evt => {
+  dropZone.addEventListener(evt, (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragging');
+  });
+});
+['dragleave', 'drop'].forEach(evt => {
+  dropZone.addEventListener(evt, (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragging');
+  });
+});
+dropZone.addEventListener('drop', (e) => {
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadImage(file);
+});
+
+function loadImage(file) {
+  showStatus('画像を読み込んでいます…');
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      originalImage = img;
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      originalCanvas = c;
+      currentCanvas = cloneCanvas(c);
+      history = [cloneCanvas(c)];
+      $('editor').classList.add('active');
+      updatePreview();
+      updateStats();
+      $('rs-w').value = img.width;
+      $('rs-h').value = img.height;
+      updateCropOutput();
+      showStatus('読み込み完了！');
+      setTimeout(() => $('editor').scrollIntoView({ behavior: 'smooth' }), 200);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function cloneCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  return c;
+}
+
+// ============ タブ切り替え ============
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    const target = tab.dataset.tab;
+    document.querySelector(`.panel[data-panel="${target}"]`).classList.add('active');
+    currentTab = target;
+
+    if (target !== 'upscale') {
+      $('compare-wrap').classList.remove('active');
+      $('preview-canvas').style.display = 'flex';
+    }
+    if (target === 'crop') {
+      initCropBox();
+    } else {
+      $('crop-overlay').classList.remove('active');
+    }
+  });
+});
+
+// ============ プレビュー ============
+function updatePreview() {
+  if (!currentCanvas) return;
+  $('preview-img').src = currentCanvas.toDataURL();
+}
+
+function updateStats() {
+  if (!originalCanvas || !currentCanvas) return;
+  $('stat-orig').textContent = `${originalCanvas.width}×${originalCanvas.height}`;
+  $('stat-current').textContent = `${currentCanvas.width}×${currentCanvas.height}`;
+  const scale = (currentCanvas.width / originalCanvas.width).toFixed(2);
+  $('stat-scale').textContent = `${scale}倍`;
+  $('stat-format').textContent = 'PNG/JPG';
+  $('up-orig').textContent = `${currentCanvas.width}×${currentCanvas.height}`;
+  $('rs-orig').textContent = `${currentCanvas.width}×${currentCanvas.height}`;
+}
+
+function pushHistory() {
+  history.push(cloneCanvas(currentCanvas));
+  if (history.length > 20) history.shift();
+}
+
+// ============ 高画質化 ============
+$('up-presets').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#up-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    upTargetW = parseInt(e.target.dataset.w);
+    upTargetH = parseInt(e.target.dataset.h);
+    updateUpTarget();
+  }
+});
+$('up-algos').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#up-algos .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    upAlgo = e.target.dataset.algo;
+  }
+});
+
+function updateUpTarget() {
+  if (!currentCanvas) {
+    $('up-target').textContent = `${upTargetW}×${upTargetH}`;
+    return;
+  }
+  const { w, h } = fitTarget(currentCanvas.width, currentCanvas.height, upTargetW, upTargetH);
+  $('up-target').textContent = `${w}×${h}`;
+}
+
+function fitTarget(srcW, srcH, tgtW, tgtH) {
+  const srcRatio = srcW / srcH;
+  const tgtRatio = tgtW / tgtH;
+  let w, h;
+  if (srcRatio > tgtRatio) { w = tgtW; h = Math.round(tgtW / srcRatio); }
+  else { h = tgtH; w = Math.round(tgtH * srcRatio); }
+  return { w, h };
+}
+
+$('upscale-btn').addEventListener('click', async () => {
+  if (!currentCanvas) return;
+  const btn = $('upscale-btn');
+  btn.disabled = true;
+  $('up-progress').classList.add('active');
+  $('up-progress-bar').style.width = '0%';
+
+  try {
+    showStatus('高画質化を実行中です…大きい画像は少し時間がかかります');
+    await new Promise(r => setTimeout(r, 50));
+
+    const { w, h } = fitTarget(currentCanvas.width, currentCanvas.height, upTargetW, upTargetH);
+    beforeUpscaleSrc = currentCanvas.toDataURL();
+    const newCanvas = await upscaleCanvas(currentCanvas, w, h, upAlgo);
+
+    pushHistory();
+    currentCanvas = newCanvas;
+    updateStats();
+
+    $('img-before').src = beforeUpscaleSrc;
+    $('img-after').src = newCanvas.toDataURL();
+    $('preview-canvas').style.display = 'none';
+    $('compare-wrap').classList.add('active');
+    setSlider(50);
+
+    $('up-progress-bar').style.width = '100%';
+    showStatus('高画質化が完了！スライダーを動かして加工前後を比較できます');
+  } catch (err) {
+    console.error(err);
+    showStatus('エラーが発生しました：' + err.message);
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => $('up-progress').classList.remove('active'), 1000);
+  }
+});
+
+async function upscaleCanvas(src, targetW, targetH, algo) {
+  if (algo === 'bicubic') {
+    return resizeCanvas(src, targetW, targetH);
+  }
+  let cur = src;
+  while (cur.width < targetW || cur.height < targetH) {
+    const nw = Math.min(targetW, cur.width * 2);
+    const nh = Math.min(targetH, cur.height * 2);
+    cur = resizeCanvas(cur, nw, nh);
+    $('up-progress-bar').style.width = Math.min(95, (cur.width / targetW) * 100) + '%';
+    await new Promise(r => setTimeout(r, 10));
+  }
+  if (algo === 'sharp') {
+    applySharpen(cur);
+  }
+  return cur;
+}
+
+function resizeCanvas(src, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, w, h);
+  return c;
+}
+
+function applySharpen(canvas) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  if (w * h > 8000000) return;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const out = new Uint8ClampedArray(data);
+  const k = [0, -0.3, 0, -0.3, 2.2, -0.3, 0, -0.3, 0];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      for (let c = 0; c < 3; c++) {
+        let s = 0, ki = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            s += data[((y + dy) * w + (x + dx)) * 4 + c] * k[ki++];
+          }
+        }
+        out[(y * w + x) * 4 + c] = Math.max(0, Math.min(255, s));
+      }
+    }
+  }
+  imgData.data.set(out);
+  ctx.putImageData(imgData, 0, 0);
+}
+
+// ============ サイズ変更 ============
+$('rs-presets').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#rs-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    $('rs-w').value = e.target.dataset.w;
+    $('rs-h').value = e.target.dataset.h;
+  }
+});
+
+$('rs-w').addEventListener('input', () => {
+  if ($('rs-lock').checked && currentCanvas) {
+    const ratio = currentCanvas.height / currentCanvas.width;
+    $('rs-h').value = Math.round($('rs-w').value * ratio);
+  }
+});
+$('rs-h').addEventListener('input', () => {
+  if ($('rs-lock').checked && currentCanvas) {
+    const ratio = currentCanvas.width / currentCanvas.height;
+    $('rs-w').value = Math.round($('rs-h').value * ratio);
+  }
+});
+
+$('resize-btn').addEventListener('click', () => {
+  if (!currentCanvas) return;
+  const w = parseInt($('rs-w').value);
+  const h = parseInt($('rs-h').value);
+  if (!w || !h || w < 10 || h < 10) {
+    showStatus('10ピクセル以上のサイズを入力してください');
+    return;
+  }
+  pushHistory();
+  currentCanvas = resizeCanvas(currentCanvas, w, h);
+  $('compare-wrap').classList.remove('active');
+  $('preview-canvas').style.display = 'flex';
+  updatePreview();
+  updateStats();
+  showStatus(`サイズ変更が完了：${w}×${h}`);
+});
+
+// ============ 切り抜き ============
+let cropMode = 'ratio'; // 'ratio' or 'size'
+let cropOutputW = 1200; // サイズモード時の出力幅
+let cropOutputH = 630;  // サイズモード時の出力高さ
+
+// モード切替
+$('crop-modes').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#crop-modes .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    cropMode = e.target.dataset.mode;
+    if (cropMode === 'ratio') {
+      $('crop-ratio-mode').style.display = '';
+      $('crop-size-mode').style.display = 'none';
+      $('crop-output-info').style.display = 'none';
+      $('crop-mode-help').textContent = '比率だけ決めて、自由なサイズで切り抜きます。切り抜き後のピクセルサイズは枠の大きさで決まります。';
+    } else {
+      $('crop-ratio-mode').style.display = 'none';
+      $('crop-size-mode').style.display = '';
+      $('crop-output-info').style.display = '';
+      $('crop-mode-help').textContent = '最終的なピクセルサイズを指定して切り抜きます。例：8K画像から1200×630のブログ画像を直接出力。';
+    }
+    updateCropOutput();
+    initCropBox();
+  }
+});
+
+// 比率プリセット
+$('crop-presets').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#crop-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    cropRatio = e.target.dataset.ratio;
+    initCropBox();
+  }
+});
+
+// サイズプリセット
+$('cs-presets').addEventListener('click', (e) => {
+  if (e.target.classList.contains('preset-btn')) {
+    document.querySelectorAll('#cs-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    cropOutputW = parseInt(e.target.dataset.w);
+    cropOutputH = parseInt(e.target.dataset.h);
+    $('cs-w').value = cropOutputW;
+    $('cs-h').value = cropOutputH;
+    updateCropOutput();
+    initCropBox();
+  }
+});
+
+// サイズ手動入力
+$('cs-w').addEventListener('input', () => {
+  cropOutputW = parseInt($('cs-w').value) || 0;
+  document.querySelectorAll('#cs-presets .preset-btn').forEach(b => b.classList.remove('active'));
+  updateCropOutput();
+  initCropBox();
+});
+$('cs-h').addEventListener('input', () => {
+  cropOutputH = parseInt($('cs-h').value) || 0;
+  document.querySelectorAll('#cs-presets .preset-btn').forEach(b => b.classList.remove('active'));
+  updateCropOutput();
+  initCropBox();
+});
+
+function updateCropOutput() {
+  $('crop-output').textContent = `${cropOutputW} × ${cropOutputH}`;
+}
+
+function initCropBox() {
+  const img = $('preview-img');
+  if (!img.complete || !img.naturalWidth) return;
+
+  const overlay = $('crop-overlay');
+  overlay.classList.add('active');
+
+  const rect = getImageRectInPreview();
+  let w = rect.w * 0.8;
+  let h = rect.h * 0.8;
+
+  // 使う比率を決定
+  let activeRatio = 'free';
+  if (cropMode === 'ratio') {
+    activeRatio = cropRatio;
+  } else if (cropMode === 'size' && cropOutputW > 0 && cropOutputH > 0) {
+    activeRatio = String(cropOutputW / cropOutputH);
+  }
+
+  if (activeRatio !== 'free') {
+    const r = parseFloat(activeRatio);
+    if (w / h > r) w = h * r;
+    else h = w / r;
+  }
+
+  cropBox = {
+    x: rect.x + (rect.w - w) / 2,
+    y: rect.y + (rect.h - h) / 2,
+    w, h
+  };
+  applyCropBox();
+}
+
+function getImageRectInPreview() {
+  const area = $('preview-area');
+  const img = $('preview-img');
+  const aw = area.clientWidth;
+  const ah = area.clientHeight;
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const scale = Math.min(aw / iw, ah / ih);
+  const w = iw * scale;
+  const h = ih * scale;
+  return { x: (aw - w) / 2, y: (ah - h) / 2, w, h, scale };
+}
+
+function applyCropBox() {
+  const o = $('crop-overlay');
+  o.style.left = cropBox.x + 'px';
+  o.style.top = cropBox.y + 'px';
+  o.style.width = cropBox.w + 'px';
+  o.style.height = cropBox.h + 'px';
+
+  const rect = getImageRectInPreview();
+  const cw = Math.round(cropBox.w / rect.scale);
+  const ch = Math.round(cropBox.h / rect.scale);
+  $('crop-info').textContent = `${cw} × ${ch}`;
+}
+
+$('crop-overlay').addEventListener('mousedown', startCropDrag);
+$('crop-overlay').addEventListener('touchstart', startCropDrag);
+function startCropDrag(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const target = e.target;
+  if (target.classList.contains('crop-handle')) {
+    const cls = target.className.split(' ').find(c => ['tl','tr','bl','br'].includes(c));
+    cropDragging = cls;
+  } else {
+    cropDragging = 'move';
+  }
+  const point = getEventPoint(e);
+  cropStart = { ...point, box: { ...cropBox } };
+}
+
+document.addEventListener('mousemove', cropDragMove);
+document.addEventListener('touchmove', cropDragMove, { passive: false });
+function cropDragMove(e) {
+  if (!cropDragging) return;
+  e.preventDefault();
+  const point = getEventPoint(e);
+  const dx = point.x - cropStart.x;
+  const dy = point.y - cropStart.y;
+  const rect = getImageRectInPreview();
+  const minSize = 30;
+
+  let nb = { ...cropStart.box };
+
+  // 現在のアクティブな比率を決定
+  let activeRatio = 'free';
+  if (cropMode === 'ratio') {
+    activeRatio = cropRatio;
+  } else if (cropMode === 'size' && cropOutputW > 0 && cropOutputH > 0) {
+    activeRatio = String(cropOutputW / cropOutputH);
+  }
+
+  if (cropDragging === 'move') {
+    nb.x = clamp(nb.x + dx, rect.x, rect.x + rect.w - nb.w);
+    nb.y = clamp(nb.y + dy, rect.y, rect.y + rect.h - nb.h);
+  } else {
+    if (cropDragging.includes('l')) {
+      const newX = clamp(nb.x + dx, rect.x, nb.x + nb.w - minSize);
+      nb.w = nb.w - (newX - nb.x);
+      nb.x = newX;
+    }
+    if (cropDragging.includes('r')) {
+      nb.w = clamp(nb.w + dx, minSize, rect.x + rect.w - nb.x);
+    }
+    if (cropDragging.includes('t')) {
+      const newY = clamp(nb.y + dy, rect.y, nb.y + nb.h - minSize);
+      nb.h = nb.h - (newY - nb.y);
+      nb.y = newY;
+    }
+    if (cropDragging.includes('b')) {
+      nb.h = clamp(nb.h + dy, minSize, rect.y + rect.h - nb.y);
+    }
+    if (activeRatio !== 'free') {
+      const r = parseFloat(activeRatio);
+      if (cropDragging === 'tl' || cropDragging === 'br') {
+        nb.h = nb.w / r;
+      } else {
+        nb.w = nb.h * r;
+      }
+      if (nb.x + nb.w > rect.x + rect.w) {
+        nb.w = rect.x + rect.w - nb.x;
+        nb.h = nb.w / r;
+      }
+      if (nb.y + nb.h > rect.y + rect.h) {
+        nb.h = rect.y + rect.h - nb.y;
+        nb.w = nb.h * r;
+      }
+    }
+  }
+  cropBox = nb;
+  applyCropBox();
+}
+
+document.addEventListener('mouseup', () => { cropDragging = null; });
+document.addEventListener('touchend', () => { cropDragging = null; });
+
+function getEventPoint(e) {
+  const rect = $('preview-area').getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: cx - rect.left, y: cy - rect.top };
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+$('crop-btn').addEventListener('click', () => {
+  if (!currentCanvas || !cropBox.w) return;
+  const rect = getImageRectInPreview();
+  const sx = (cropBox.x - rect.x) / rect.scale;
+  const sy = (cropBox.y - rect.y) / rect.scale;
+  const sw = cropBox.w / rect.scale;
+  const sh = cropBox.h / rect.scale;
+
+  const c = document.createElement('canvas');
+
+  // サイズモードなら指定サイズで出力、比率モードなら切り抜き枠サイズで出力
+  if (cropMode === 'size' && cropOutputW > 0 && cropOutputH > 0) {
+    c.width = cropOutputW;
+    c.height = cropOutputH;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(currentCanvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  } else {
+    c.width = Math.round(sw);
+    c.height = Math.round(sh);
+    c.getContext('2d').drawImage(currentCanvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  }
+
+  pushHistory();
+  currentCanvas = c;
+  $('crop-overlay').classList.remove('active');
+  updatePreview();
+  updateStats();
+  showStatus(`切り抜きが完了：${c.width}×${c.height}`);
+
+  setTimeout(() => initCropBox(), 300);
+});
+
+// ============ 回転・反転 ============
+function rotateCanvas(canvas, deg) {
+  const c = document.createElement('canvas');
+  const rad = (deg * Math.PI) / 180;
+  if (deg === 90 || deg === 270 || deg === -90) {
+    c.width = canvas.height;
+    c.height = canvas.width;
+  } else {
+    c.width = canvas.width;
+    c.height = canvas.height;
+  }
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return c;
+}
+
+function flipCanvas(canvas, horizontal) {
+  const c = document.createElement('canvas');
+  c.width = canvas.width;
+  c.height = canvas.height;
+  const ctx = c.getContext('2d');
+  if (horizontal) {
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+  } else {
+    ctx.translate(0, c.height);
+    ctx.scale(1, -1);
+  }
+  ctx.drawImage(canvas, 0, 0);
+  return c;
+}
+
+$('rot-left').addEventListener('click', () => {
+  pushHistory();
+  currentCanvas = rotateCanvas(currentCanvas, -90);
+  updatePreview(); updateStats();
+  showStatus('左に90度回転しました');
+});
+$('rot-right').addEventListener('click', () => {
+  pushHistory();
+  currentCanvas = rotateCanvas(currentCanvas, 90);
+  updatePreview(); updateStats();
+  showStatus('右に90度回転しました');
+});
+$('rot-180').addEventListener('click', () => {
+  pushHistory();
+  currentCanvas = rotateCanvas(currentCanvas, 180);
+  updatePreview(); updateStats();
+  showStatus('180度回転しました');
+});
+$('flip-h').addEventListener('click', () => {
+  pushHistory();
+  currentCanvas = flipCanvas(currentCanvas, true);
+  updatePreview(); updateStats();
+  showStatus('左右を反転しました');
+});
+$('flip-v').addEventListener('click', () => {
+  pushHistory();
+  currentCanvas = flipCanvas(currentCanvas, false);
+  updatePreview(); updateStats();
+  showStatus('上下を反転しました');
+});
+
+// ============ 比較スライダー ============
+const compareWrap = $('compare-wrap');
+const compareHandle = $('compare-handle');
+const compareOverlay = $('overlay');
+let sliderDragging = false;
+
+function setSlider(percent) {
+  percent = clamp(percent, 0, 100);
+  compareHandle.style.left = percent + '%';
+  compareOverlay.style.width = percent + '%';
+}
+
+['mousedown', 'touchstart'].forEach(evt => {
+  compareWrap.addEventListener(evt, (e) => {
+    if (!compareWrap.classList.contains('active')) return;
+    sliderDragging = true;
+    const rect = compareWrap.getBoundingClientRect();
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    setSlider(((x - rect.left) / rect.width) * 100);
+  });
+});
+['mousemove', 'touchmove'].forEach(evt => {
+  document.addEventListener(evt, (e) => {
+    if (!sliderDragging) return;
+    const rect = compareWrap.getBoundingClientRect();
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    setSlider(((x - rect.left) / rect.width) * 100);
+  });
+});
+['mouseup', 'touchend'].forEach(evt => {
+  document.addEventListener(evt, () => { sliderDragging = false; });
+});
+
+function syncBeforeImage() {
+  $('img-before').style.width = compareWrap.offsetWidth + 'px';
+}
+window.addEventListener('resize', syncBeforeImage);
+$('img-after').addEventListener('load', syncBeforeImage);
+
+// ============ ダウンロード ============
+$('download-png').addEventListener('click', () => {
+  if (!currentCanvas) return;
+  currentCanvas.toBlob((blob) => downloadBlob(blob, `加工済み_${Date.now()}.png`), 'image/png');
+});
+$('download-jpg').addEventListener('click', () => {
+  if (!currentCanvas) return;
+  currentCanvas.toBlob((blob) => downloadBlob(blob, `加工済み_${Date.now()}.jpg`), 'image/jpeg', 0.95);
+});
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showStatus('ダウンロード開始：' + filename);
+}
+
+// ============ 戻す・リセット ============
+$('undo-btn').addEventListener('click', () => {
+  if (history.length <= 1) {
+    showStatus('これ以上戻すことはできません');
+    return;
+  }
+  history.pop();
+  currentCanvas = cloneCanvas(history[history.length - 1]);
+  $('compare-wrap').classList.remove('active');
+  $('preview-canvas').style.display = 'flex';
+  updatePreview();
+  updateStats();
+  if (currentTab === 'crop') setTimeout(() => initCropBox(), 100);
+  showStatus('1つ前の状態に戻しました');
+});
+
+$('reset-btn').addEventListener('click', () => {
+  if (!originalCanvas) return;
+  currentCanvas = cloneCanvas(originalCanvas);
+  history = [cloneCanvas(originalCanvas)];
+  $('compare-wrap').classList.remove('active');
+  $('preview-canvas').style.display = 'flex';
+  updatePreview();
+  updateStats();
+  $('rs-w').value = originalCanvas.width;
+  $('rs-h').value = originalCanvas.height;
+  if (currentTab === 'crop') setTimeout(() => initCropBox(), 100);
+  showStatus('元の画像に戻しました');
+});
+
+// ============ ステータス ============
+let statusTimeout;
+function showStatus(msg) {
+  const el = $('status');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => el.classList.remove('show'), 2500);
+}
+</script>
+
+</body>
+</html>
