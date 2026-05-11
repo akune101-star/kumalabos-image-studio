@@ -4,7 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>画像加工スタジオ - くまらぼ</title>
-<meta name="description" content="画像の高画質化・サイズ変更・切り抜き・回転が無料でできるブラウザ完結の画像編集ツール。8K対応。ブログのアイキャッチ作成に最適。">
+<meta name="description" content="画像のサイズ変更・切り抜き・背景透過・回転・拡大が無料でできるブラウザ完結の画像編集ツール。8Kサイズ対応。SNS（X・Instagram）やブログのアイキャッチ作成に最適。">
+
+<!-- OGP / Twitter Card -->
+<meta property="og:title" content="画像加工スタジオ - くまらぼ">
+<meta property="og:description" content="サイズ変更・切り抜き・背景透過・回転・拡大が無料でできるブラウザ完結の画像編集ツール。SNS用テンプレも充実。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="くまらぼ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="画像加工スタジオ - くまらぼ">
+<meta name="twitter:description" content="サイズ変更・切り抜き・背景透過・回転・拡大が無料でできるブラウザ完結の画像編集ツール。SNS用テンプレも充実。">
+
+<!-- iOS Safari最適化 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,700;0,900;1,400&family=Noto+Serif+JP:wght@400;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap');
 
@@ -325,6 +339,10 @@
     object-fit: contain;
     pointer-events: none;
   }
+  .preview-canvas.picking img {
+    pointer-events: auto;
+    cursor: crosshair;
+  }
 
   /* 切り抜きオーバーレイ */
   .crop-overlay {
@@ -560,6 +578,56 @@
     main { padding: 24px 16px; }
     .upload-label { padding: 32px 16px; }
     .panel { padding: 18px; }
+
+    /* タブをスマホで使いやすく */
+    .tab {
+      min-width: 90px;
+      padding: 14px 10px;
+      font-size: 12px;
+    }
+    .tab-icon { font-size: 16px; margin-right: 4px; }
+    /* タブの横スクロールを視覚的に分かるように */
+    .tabs::-webkit-scrollbar { height: 4px; }
+    .tabs::-webkit-scrollbar-thumb { background: var(--accent); }
+
+    /* ボタンをタップしやすく */
+    .preset-btn {
+      padding: 12px 14px;
+      font-size: 13px;
+      min-height: 44px;
+    }
+    .action-btn {
+      padding: 14px 20px;
+      min-height: 48px;
+    }
+    .num-input {
+      min-height: 44px;
+      font-size: 16px; /* iOS自動ズーム防止 */
+    }
+
+    /* スマホでヘッダーを少しコンパクトに */
+    .logo { font-size: 32px; }
+    .tagline { font-size: 12px; }
+    .meta { font-size: 12px; }
+
+    /* プレビュー領域の高さを抑える */
+    .preview-area { aspect-ratio: 4 / 3; }
+
+    /* ダウンロードボタンを縦並びに */
+    .download-row { flex-direction: column; }
+    .download-row .action-btn { width: 100%; min-width: 0; }
+
+    /* ガイドステップを大きく */
+    .guide-step { padding: 12px; }
+    .step-text { font-size: 13px; }
+  }
+
+  /* タッチデバイスのhover無効化 */
+  @media (hover: none) {
+    .preset-btn:hover { background: var(--paper); color: var(--ink); }
+    .preset-btn.active:hover { background: var(--accent); color: var(--paper); }
+    .tab:hover { background: var(--paper); }
+    .tab.active:hover { background: var(--ink); color: var(--paper); }
   }
 </style>
 </head>
@@ -574,7 +642,7 @@
   </div>
   <div class="meta">
     <strong>くまらぼ</strong>
-    高画質化・サイズ変更・切り抜き
+    サイズ変更・切り抜き・背景透過・拡大
   </div>
 </header>
 
@@ -590,7 +658,7 @@
       </div>
       <div class="guide-step">
         <div class="step-num">2</div>
-        <div class="step-text"><strong>機能を選ぶ</strong>高画質化・サイズ変更・切り抜き・回転から</div>
+        <div class="step-text"><strong>機能を選ぶ</strong>サイズ変更・切り抜き・背景透過・回転・拡大から</div>
       </div>
       <div class="guide-step">
         <div class="step-num">3</div>
@@ -608,9 +676,9 @@
     <label class="upload-label" for="file-input">
       <div class="upload-icon">⬆</div>
       <div class="upload-title">画像をアップロード</div>
-      <div class="upload-sub">ここにドラッグ&ドロップ、またはクリックして選択 ／ JPG・PNG・WebP対応</div>
+      <div class="upload-sub">クリック／タップで選択、またはドラッグ&ドロップ ／ JPG・PNG・WebP・HEIC対応</div>
     </label>
-    <input type="file" id="file-input" accept="image/*">
+    <input type="file" id="file-input" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif,image/*">
   </div>
 
   <!-- エディター -->
@@ -618,45 +686,50 @@
 
     <!-- タブ -->
     <div class="tabs">
-      <button class="tab active" data-tab="upscale"><span class="tab-icon">▲</span>高画質化</button>
-      <button class="tab" data-tab="resize"><span class="tab-icon">⇲</span>サイズ変更</button>
+      <button class="tab active" data-tab="resize"><span class="tab-icon">⇲</span>サイズ変更</button>
       <button class="tab" data-tab="crop"><span class="tab-icon">⊡</span>切り抜き</button>
+      <button class="tab" data-tab="transparent"><span class="tab-icon">▢</span>背景透過</button>
       <button class="tab" data-tab="rotate"><span class="tab-icon">↻</span>回転・反転</button>
+      <button class="tab" data-tab="upscale"><span class="tab-icon">▲</span>拡大</button>
     </div>
 
-    <!-- 高画質化 -->
-    <div class="panel active" data-panel="upscale">
+    <!-- 拡大 -->
+    <div class="panel" data-panel="upscale">
+      <div class="help-text" style="margin-bottom: 16px; padding: 12px; background: rgba(0,0,0,0.05); border-left: 3px solid var(--accent);">
+        ⚠️ この機能は画像を<strong>大きいサイズに引き伸ばす</strong>ものです。元画像にない情報を作り出すことはできないため、<strong>画質そのものは向上しません</strong>。輪郭を強調する「シャープ化」で、見た目の印象を改善できます。
+      </div>
       <div class="panel-grid">
         <div class="ctrl-group">
-          <label class="ctrl-label">解像度を選ぶ</label>
+          <label class="ctrl-label">仕上がりサイズを選ぶ</label>
           <div class="preset-buttons" id="up-presets">
             <button class="preset-btn" data-w="1920" data-h="1080">フルHD</button>
             <button class="preset-btn" data-w="2560" data-h="1440">2K</button>
             <button class="preset-btn" data-w="3840" data-h="2160">4K</button>
             <button class="preset-btn active" data-w="7680" data-h="4320">8K</button>
           </div>
-          <div class="help-text">数字が大きいほど高画質になりますが、処理時間も長くなります。</div>
+          <div class="help-text">大きいサイズほど処理時間が長くなります。</div>
         </div>
         <div class="ctrl-group">
-          <label class="ctrl-label">仕上がりの種類</label>
+          <label class="ctrl-label">シャープ化の強さ</label>
           <div class="preset-buttons" id="up-algos">
-            <button class="preset-btn active" data-algo="lanczos">標準（おすすめ）</button>
-            <button class="preset-btn" data-algo="bicubic">なめらか</button>
-            <button class="preset-btn" data-algo="sharp">くっきり</button>
+            <button class="preset-btn" data-algo="none">なし（拡大のみ）</button>
+            <button class="preset-btn" data-algo="weak">弱め</button>
+            <button class="preset-btn active" data-algo="normal">標準（おすすめ）</button>
+            <button class="preset-btn" data-algo="strong">強め</button>
           </div>
-          <div class="help-text">迷ったら「標準」のままでOK。輪郭を強調したいなら「くっきり」を。</div>
+          <div class="help-text">輪郭を強調して見た目を改善します。テキストやキャラ画像なら「強め」、写真なら「標準」がおすすめ。</div>
         </div>
       </div>
       <div class="info-row">
         <span>元のサイズ：<strong id="up-orig">—</strong></span>
         <span>仕上がりサイズ：<strong id="up-target">7680 × 4320</strong></span>
-        <button class="action-btn" id="upscale-btn">▶ 高画質化を実行</button>
+        <button class="action-btn" id="upscale-btn">▶ 拡大を実行</button>
       </div>
       <div class="progress" id="up-progress"><div class="progress-bar" id="up-progress-bar"></div></div>
     </div>
 
     <!-- サイズ変更 -->
-    <div class="panel" data-panel="resize">
+    <div class="panel active" data-panel="resize">
       <div class="panel-grid">
         <div class="ctrl-group">
           <label class="ctrl-label">サイズを直接入力（ピクセル）</label>
@@ -673,11 +746,15 @@
         <div class="ctrl-group">
           <label class="ctrl-label">SNS・ブログ用プリセット</label>
           <div class="preset-buttons" id="rs-presets">
+            <button class="preset-btn" data-w="1600" data-h="900">X 投稿（16:9）</button>
+            <button class="preset-btn" data-w="1200" data-h="675">X 投稿（標準）</button>
+            <button class="preset-btn" data-w="1500" data-h="500">X ヘッダー</button>
             <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
-            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦</button>
+            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦4:5</button>
+            <button class="preset-btn" data-w="1080" data-h="1920">ストーリー/リール</button>
             <button class="preset-btn" data-w="1920" data-h="1080">YouTube サムネ</button>
-            <button class="preset-btn" data-w="1500" data-h="500">X（Twitter）ヘッダー</button>
-            <button class="preset-btn" data-w="1200" data-h="630">ブログ アイキャッチ</button>
+            <button class="preset-btn" data-w="2560" data-h="1440">YouTube バナー</button>
+            <button class="preset-btn" data-w="1200" data-h="630">ブログ/OGP</button>
             <button class="preset-btn" data-w="400" data-h="400">プロフィール画像</button>
           </div>
         </div>
@@ -732,12 +809,14 @@
         <div class="ctrl-group">
           <label class="ctrl-label">よく使うサイズ</label>
           <div class="preset-buttons" id="cs-presets">
-            <button class="preset-btn active" data-w="1200" data-h="630">ブログ アイキャッチ</button>
-            <button class="preset-btn" data-w="1920" data-h="1080">YouTube サムネ</button>
-            <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
-            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦</button>
-            <button class="preset-btn" data-w="1080" data-h="1920">ストーリー 9:16</button>
+            <button class="preset-btn active" data-w="1200" data-h="630">ブログ/OGP</button>
+            <button class="preset-btn" data-w="1600" data-h="900">X 投稿（16:9）</button>
+            <button class="preset-btn" data-w="1200" data-h="675">X 投稿（標準）</button>
             <button class="preset-btn" data-w="1500" data-h="500">X ヘッダー</button>
+            <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
+            <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦4:5</button>
+            <button class="preset-btn" data-w="1080" data-h="1920">ストーリー/リール</button>
+            <button class="preset-btn" data-w="1920" data-h="1080">YouTube サムネ</button>
             <button class="preset-btn" data-w="800" data-h="600">ブログ 本文用</button>
             <button class="preset-btn" data-w="400" data-h="400">アイコン</button>
           </div>
@@ -749,6 +828,46 @@
         <span id="crop-output-info" style="display:none;">出力サイズ：<strong id="crop-output">—</strong></span>
         <button class="action-btn" id="crop-btn">▶ 切り抜きを実行</button>
       </div>
+    </div>
+
+    <!-- 背景透過 -->
+    <div class="panel" data-panel="transparent">
+      <div class="panel-grid">
+        <div class="ctrl-group">
+          <label class="ctrl-label">透明にする色を選ぶ</label>
+          <div class="preset-buttons" id="tp-presets">
+            <button class="preset-btn active" data-color="#ffffff">⬜ 白</button>
+            <button class="preset-btn" data-color="#000000">⬛ 黒</button>
+            <button class="preset-btn" data-color="#00ff00">🟩 緑（グリーンバック）</button>
+            <button class="preset-btn" data-color="#0000ff">🟦 青（ブルーバック）</button>
+          </div>
+          <div class="input-row" style="margin-top: 10px; align-items: center;">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              カスタム色：
+              <input type="color" id="tp-color" value="#ffffff" style="width: 50px; height: 36px; border: 2px solid var(--ink); cursor: pointer; padding: 2px; background: var(--paper);">
+            </label>
+            <button class="preset-btn" id="tp-pick-btn" style="margin-left: 8px;">🎯 画像から色を取る</button>
+          </div>
+          <div class="help-text">「画像から色を取る」を押した後、プレビュー画像をクリックするとその場所の色を取得します。</div>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label">許容範囲（しきい値）</label>
+          <div class="input-row" style="align-items: center;">
+            <input type="range" id="tp-tolerance" min="0" max="150" value="30" style="flex: 1;">
+            <span id="tp-tolerance-val" style="min-width: 40px; text-align: right; font-weight: bold;">30</span>
+          </div>
+          <div class="help-text">数値が大きいほど近い色も透明化されます。白背景なら30〜50、グリーンバックなら60〜100が目安。</div>
+          <label class="checkbox-row" style="margin-top: 10px;">
+            <input type="checkbox" id="tp-soft" checked>
+            ふちをなめらかにする（推奨）
+          </label>
+        </div>
+      </div>
+      <div class="info-row">
+        <span>選択中の色：<strong id="tp-current-color">#ffffff</strong></span>
+        <button class="action-btn" id="transparent-btn">▶ 背景を透過にする</button>
+      </div>
+      <div class="help-text" style="margin-top: 12px;">💡 PNG形式で保存すると透過情報が保たれます。JPGは透過に非対応なので白背景として保存されます。</div>
     </div>
 
     <!-- 回転・反転 -->
@@ -851,14 +970,15 @@ let history = [];
 let beforeUpscaleSrc = null;
 
 let upTargetW = 7680, upTargetH = 4320;
-let upAlgo = 'lanczos';
+let upAlgo = 'normal';
 
 let cropRatio = 'free';
 let cropBox = { x: 0, y: 0, w: 0, h: 0 };
 let cropDragging = null;
 let cropStart = null;
 
-let currentTab = 'upscale';
+let currentTab = 'resize';
+let tpPicking = false;
 
 // ============ ファイル入力 ============
 const fileInput = $('file-input');
@@ -887,10 +1007,28 @@ dropZone.addEventListener('drop', (e) => {
 });
 
 function loadImage(file) {
+  // ファイルサイズチェック（50MB上限）
+  const maxSize = 50 * 1024 * 1024;
+  if (file.size > maxSize) {
+    showStatus('ファイルが大きすぎます（50MBまで対応）');
+    return;
+  }
   showStatus('画像を読み込んでいます…');
   const reader = new FileReader();
+  reader.onerror = () => {
+    showStatus('ファイルの読み込みに失敗しました');
+  };
   reader.onload = (e) => {
     const img = new Image();
+    img.onerror = () => {
+      // HEIC等、ブラウザがネイティブで読めない形式の場合
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (['heic', 'heif'].includes(ext)) {
+        showStatus('HEIC形式は読み込めません。iPhoneの「設定」→「カメラ」→「フォーマット」で「互換性優先」に変更してから撮影するか、JPGに変換してください');
+      } else {
+        showStatus('この画像形式には対応していません');
+      }
+    };
     img.onload = () => {
       originalImage = img;
       const c = document.createElement('canvas');
@@ -941,6 +1079,11 @@ document.querySelectorAll('.tab').forEach(tab => {
     } else {
       $('crop-overlay').classList.remove('active');
     }
+    // 背景透過の色取得モードをリセット
+    if (target !== 'transparent') {
+      tpPicking = false;
+      $('preview-canvas').classList.remove('picking');
+    }
   });
 });
 
@@ -966,7 +1109,7 @@ function pushHistory() {
   if (history.length > 20) history.shift();
 }
 
-// ============ 高画質化 ============
+// ============ 拡大 ============
 $('up-presets').addEventListener('click', (e) => {
   if (e.target.classList.contains('preset-btn')) {
     document.querySelectorAll('#up-presets .preset-btn').forEach(b => b.classList.remove('active'));
@@ -1010,7 +1153,7 @@ $('upscale-btn').addEventListener('click', async () => {
   $('up-progress-bar').style.width = '0%';
 
   try {
-    showStatus('高画質化を実行中です…大きい画像は少し時間がかかります');
+    showStatus('拡大処理を実行中です…大きい画像は少し時間がかかります');
     await new Promise(r => setTimeout(r, 50));
 
     const { w, h } = fitTarget(currentCanvas.width, currentCanvas.height, upTargetW, upTargetH);
@@ -1028,7 +1171,7 @@ $('upscale-btn').addEventListener('click', async () => {
     setSlider(50);
 
     $('up-progress-bar').style.width = '100%';
-    showStatus('高画質化が完了！スライダーを動かして加工前後を比較できます');
+    showStatus('拡大が完了！スライダーを動かして加工前後を比較できます');
   } catch (err) {
     console.error(err);
     showStatus('エラーが発生しました：' + err.message);
@@ -1039,19 +1182,27 @@ $('upscale-btn').addEventListener('click', async () => {
 });
 
 async function upscaleCanvas(src, targetW, targetH, algo) {
-  if (algo === 'bicubic') {
-    return resizeCanvas(src, targetW, targetH);
-  }
+  // 段階的に2倍ずつ拡大（直接拡大より輪郭が保たれる）
   let cur = src;
-  while (cur.width < targetW || cur.height < targetH) {
-    const nw = Math.min(targetW, cur.width * 2);
-    const nh = Math.min(targetH, cur.height * 2);
-    cur = resizeCanvas(cur, nw, nh);
-    $('up-progress-bar').style.width = Math.min(95, (cur.width / targetW) * 100) + '%';
+  if (cur.width < targetW || cur.height < targetH) {
+    while (cur.width < targetW || cur.height < targetH) {
+      const nw = Math.min(targetW, cur.width * 2);
+      const nh = Math.min(targetH, cur.height * 2);
+      cur = resizeCanvas(cur, nw, nh);
+      $('up-progress-bar').style.width = Math.min(85, (cur.width / targetW) * 100) + '%';
+      await new Promise(r => setTimeout(r, 10));
+    }
+  } else {
+    // 縮小または同サイズの場合
+    cur = resizeCanvas(cur, targetW, targetH);
+    $('up-progress-bar').style.width = '85%';
     await new Promise(r => setTimeout(r, 10));
   }
-  if (algo === 'sharp') {
-    applySharpen(cur);
+  // シャープ化（アンシャープマスク）
+  if (algo !== 'none') {
+    $('up-progress-bar').style.width = '90%';
+    await new Promise(r => setTimeout(r, 10));
+    applyUnsharpMask(cur, algo);
   }
   return cur;
 }
@@ -1066,29 +1217,101 @@ function resizeCanvas(src, w, h) {
   return c;
 }
 
-function applySharpen(canvas) {
-  const ctx = canvas.getContext('2d');
+// ============ アンシャープマスク（業界標準のシャープ化アルゴリズム） ============
+// 仕組み：原画像 - ぼかし画像 = エッジ部分のみ抽出 → それを原画像に加算
+function applyUnsharpMask(canvas, strength) {
   const w = canvas.width, h = canvas.height;
-  if (w * h > 8000000) return;
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const data = imgData.data;
-  const out = new Uint8ClampedArray(data);
-  const k = [0, -0.3, 0, -0.3, 2.2, -0.3, 0, -0.3, 0];
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      for (let c = 0; c < 3; c++) {
-        let s = 0, ki = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            s += data[((y + dy) * w + (x + dx)) * 4 + c] * k[ki++];
-          }
-        }
-        out[(y * w + x) * 4 + c] = Math.max(0, Math.min(255, s));
+  // 大きすぎる画像はスキップ（メモリ保護）
+  if (w * h > 40000000) return;
+
+  // 強度プリセット
+  // amount: シャープ化の強さ、radius: ぼかし半径、threshold: ノイズ閾値
+  const presets = {
+    weak:   { amount: 0.5, radius: 1, threshold: 3 },
+    normal: { amount: 1.0, radius: 1, threshold: 2 },
+    strong: { amount: 1.6, radius: 2, threshold: 0 }
+  };
+  const cfg = presets[strength] || presets.normal;
+
+  const ctx = canvas.getContext('2d');
+  const original = ctx.getImageData(0, 0, w, h);
+
+  // ぼかし画像を作る（Box Blurを複数回でGaussian相当）
+  const blurred = boxBlur(original, w, h, cfg.radius);
+
+  // アンシャープマスク：output = original + amount * (original - blurred)
+  const orig = original.data;
+  const blur = blurred.data;
+  const out = new Uint8ClampedArray(orig.length);
+
+  for (let i = 0; i < orig.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      const diff = orig[i + c] - blur[i + c];
+      // threshold以下の差はノイズとみなして無視
+      if (Math.abs(diff) < cfg.threshold) {
+        out[i + c] = orig[i + c];
+      } else {
+        out[i + c] = Math.max(0, Math.min(255, orig[i + c] + cfg.amount * diff));
       }
     }
+    out[i + 3] = orig[i + 3]; // alphaはそのまま
   }
-  imgData.data.set(out);
-  ctx.putImageData(imgData, 0, 0);
+  original.data.set(out);
+  ctx.putImageData(original, 0, 0);
+}
+
+// Box Blur（ぼかし処理）：水平方向→垂直方向の2パスで高速化
+function boxBlur(imageData, w, h, radius) {
+  const src = imageData.data;
+  const tmp = new Uint8ClampedArray(src.length);
+  const dst = new Uint8ClampedArray(src.length);
+  const size = radius * 2 + 1;
+
+  // 水平方向
+  for (let y = 0; y < h; y++) {
+    for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      // 初期窓
+      for (let x = -radius; x <= radius; x++) {
+        const xi = Math.max(0, Math.min(w - 1, x));
+        sum += src[(y * w + xi) * 4 + c];
+      }
+      tmp[(y * w + 0) * 4 + c] = sum / size;
+      for (let x = 1; x < w; x++) {
+        const xOut = Math.max(0, Math.min(w - 1, x - radius - 1));
+        const xIn = Math.max(0, Math.min(w - 1, x + radius));
+        sum += src[(y * w + xIn) * 4 + c] - src[(y * w + xOut) * 4 + c];
+        tmp[(y * w + x) * 4 + c] = sum / size;
+      }
+    }
+    // alpha チャンネルはそのままコピー
+    for (let x = 0; x < w; x++) {
+      tmp[(y * w + x) * 4 + 3] = src[(y * w + x) * 4 + 3];
+    }
+  }
+
+  // 垂直方向
+  for (let x = 0; x < w; x++) {
+    for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      for (let y = -radius; y <= radius; y++) {
+        const yi = Math.max(0, Math.min(h - 1, y));
+        sum += tmp[(yi * w + x) * 4 + c];
+      }
+      dst[(0 * w + x) * 4 + c] = sum / size;
+      for (let y = 1; y < h; y++) {
+        const yOut = Math.max(0, Math.min(h - 1, y - radius - 1));
+        const yIn = Math.max(0, Math.min(h - 1, y + radius));
+        sum += tmp[(yIn * w + x) * 4 + c] - tmp[(yOut * w + x) * 4 + c];
+        dst[(y * w + x) * 4 + c] = sum / size;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      dst[(y * w + x) * 4 + 3] = tmp[(y * w + x) * 4 + 3];
+    }
+  }
+
+  return { data: dst, width: w, height: h };
 }
 
 // ============ サイズ変更 ============
@@ -1446,6 +1669,134 @@ $('flip-v').addEventListener('click', () => {
   currentCanvas = flipCanvas(currentCanvas, false);
   updatePreview(); updateStats();
   showStatus('上下を反転しました');
+});
+
+// ============ 背景透過 ============
+
+function hexToRgb(hex) {
+  const m = hex.replace('#', '').match(/.{2}/g);
+  return { r: parseInt(m[0], 16), g: parseInt(m[1], 16), b: parseInt(m[2], 16) };
+}
+
+function makeTransparent(canvas, targetHex, tolerance, soft) {
+  const c = document.createElement('canvas');
+  c.width = canvas.width;
+  c.height = canvas.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, 0, 0);
+  const imgData = ctx.getImageData(0, 0, c.width, c.height);
+  const data = imgData.data;
+  const t = hexToRgb(targetHex);
+  const tol = tolerance;
+  // softエッジ用：tolerance内は完全透明、tolerance〜tolerance*1.5の範囲は段階的に半透明
+  const softRange = soft ? tol * 0.5 : 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const dr = data[i] - t.r;
+    const dg = data[i + 1] - t.g;
+    const db = data[i + 2] - t.b;
+    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+    if (dist <= tol) {
+      data[i + 3] = 0; // 完全透明
+    } else if (soft && dist <= tol + softRange) {
+      // 段階的に透明度を上げる（アンチエイリアス効果）
+      const ratio = (dist - tol) / softRange;
+      data[i + 3] = Math.round(data[i + 3] * ratio);
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return c;
+}
+
+// プリセット色ボタン
+document.querySelectorAll('#tp-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tp-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const color = btn.dataset.color;
+    $('tp-color').value = color;
+    $('tp-current-color').textContent = color;
+  });
+});
+
+// カラーピッカー変更時
+$('tp-color').addEventListener('input', (e) => {
+  $('tp-current-color').textContent = e.target.value;
+  document.querySelectorAll('#tp-presets .preset-btn').forEach(b => b.classList.remove('active'));
+});
+
+// しきい値スライダー
+$('tp-tolerance').addEventListener('input', (e) => {
+  $('tp-tolerance-val').textContent = e.target.value;
+});
+
+// 画像から色を取得
+$('tp-pick-btn').addEventListener('click', () => {
+  if (!currentCanvas) {
+    showStatus('画像を読み込んでください');
+    return;
+  }
+  tpPicking = true;
+  $('preview-canvas').classList.add('picking');
+  showStatus('プレビュー画像をクリックして色を取得してください');
+});
+
+$('preview-img').addEventListener('click', (e) => {
+  if (!tpPicking || !currentCanvas) return;
+  const img = e.target;
+  const rect = img.getBoundingClientRect();
+  // object-fit: contain による余白を考慮した変換
+  const imgRatio = currentCanvas.width / currentCanvas.height;
+  const boxRatio = rect.width / rect.height;
+  let displayW, displayH, offsetX, offsetY;
+  if (imgRatio > boxRatio) {
+    displayW = rect.width;
+    displayH = rect.width / imgRatio;
+    offsetX = 0;
+    offsetY = (rect.height - displayH) / 2;
+  } else {
+    displayH = rect.height;
+    displayW = rect.height * imgRatio;
+    offsetX = (rect.width - displayW) / 2;
+    offsetY = 0;
+  }
+  const localX = e.clientX - rect.left - offsetX;
+  const localY = e.clientY - rect.top - offsetY;
+  if (localX < 0 || localY < 0 || localX > displayW || localY > displayH) {
+    showStatus('画像の外側をクリックしました。もう一度お試しください');
+    return;
+  }
+  const x = Math.floor(localX * (currentCanvas.width / displayW));
+  const y = Math.floor(localY * (currentCanvas.height / displayH));
+  const ctx = currentCanvas.getContext('2d');
+  const pixel = ctx.getImageData(x, y, 1, 1).data;
+  const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+  $('tp-color').value = hex;
+  $('tp-current-color').textContent = hex;
+  document.querySelectorAll('#tp-presets .preset-btn').forEach(b => b.classList.remove('active'));
+  tpPicking = false;
+  $('preview-canvas').classList.remove('picking');
+  showStatus(`色を取得しました：${hex}`);
+});
+
+// 透過実行
+$('transparent-btn').addEventListener('click', () => {
+  if (!currentCanvas) {
+    showStatus('画像を読み込んでください');
+    return;
+  }
+  pushHistory();
+  const color = $('tp-color').value;
+  const tolerance = parseInt($('tp-tolerance').value);
+  const soft = $('tp-soft').checked;
+  showStatus('背景を透過処理中…');
+  setTimeout(() => {
+    currentCanvas = makeTransparent(currentCanvas, color, tolerance, soft);
+    updatePreview();
+    updateStats();
+    showStatus('背景透過が完了しました（PNGで保存してください）');
+  }, 30);
 });
 
 // ============ 比較スライダー ============
