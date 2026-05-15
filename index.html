@@ -230,6 +230,28 @@
   }
   .num-input:focus { outline: none; border-color: var(--accent); }
 
+  .input-field {
+    background: transparent;
+    color: var(--paper);
+    border: 1px solid var(--paper);
+    padding: 10px 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    width: 100%;
+    max-width: 400px;
+  }
+  .input-field:focus { outline: none; border-color: var(--accent); }
+  .input-field::placeholder { color: rgba(244, 241, 234, 0.4); }
+
+  .range-input {
+    width: 100%;
+    max-width: 400px;
+    accent-color: var(--accent);
+    height: 24px;
+    cursor: pointer;
+  }
+  .range-input:focus { outline: none; }
+
   .input-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .input-row span { font-size: 13px; color: var(--paper-dark); }
 
@@ -633,8 +655,6 @@
 </head>
 <body>
 
-<div class="ad-slot" id="ad-top">広告枠 &nbsp;·&nbsp; AdSense</div>
-
 <header>
   <div class="logo-block">
     <h1 class="logo">画像加工<span class="accent">スタジオ</span></h1>
@@ -688,6 +708,8 @@
     <div class="tabs">
       <button class="tab active" data-tab="resize"><span class="tab-icon">⇲</span>サイズ変更</button>
       <button class="tab" data-tab="crop"><span class="tab-icon">⊡</span>切り抜き</button>
+      <button class="tab" data-tab="filter"><span class="tab-icon">✦</span>フィルター・色補正</button>
+      <button class="tab" data-tab="text"><span class="tab-icon">T</span>テキスト挿入</button>
       <button class="tab" data-tab="transparent"><span class="tab-icon">▢</span>背景透過</button>
       <button class="tab" data-tab="rotate"><span class="tab-icon">↻</span>回転・反転</button>
       <button class="tab" data-tab="upscale"><span class="tab-icon">▲</span>拡大</button>
@@ -739,7 +761,7 @@
             <input type="number" class="num-input" id="rs-h" placeholder="高さ">
           </div>
           <label class="checkbox-row">
-            <input type="checkbox" id="rs-lock" checked>
+            <input type="checkbox" id="rs-lock">
             縦横の比率を保つ
           </label>
         </div>
@@ -747,7 +769,7 @@
           <label class="ctrl-label">SNS・ブログ用プリセット</label>
           <div class="preset-buttons" id="rs-presets">
             <button class="preset-btn" data-w="1600" data-h="900">X 投稿（16:9）</button>
-            <button class="preset-btn" data-w="1200" data-h="675">X 投稿（標準）</button>
+            <button class="preset-btn" data-w="1200" data-h="675">X 投稿(標準)</button>
             <button class="preset-btn" data-w="1500" data-h="500">X ヘッダー</button>
             <button class="preset-btn" data-w="1080" data-h="1080">Instagram 正方形</button>
             <button class="preset-btn" data-w="1080" data-h="1350">Instagram 縦4:5</button>
@@ -759,6 +781,35 @@
           </div>
         </div>
       </div>
+
+      <!-- 比率が違う時の処理（新規） -->
+      <div class="ctrl-group" style="margin-top: 20px; padding: 16px; background: rgba(200,16,46,0.08); border-left: 3px solid var(--accent);">
+        <label class="ctrl-label">比率が違うサイズに変える時の処理</label>
+        <div class="preset-buttons" id="rs-fit-modes">
+          <button class="preset-btn active" data-mode="pad-white">余白を追加(白)</button>
+          <button class="preset-btn" data-mode="pad-black">余白を追加(黒)</button>
+          <button class="preset-btn" data-mode="pad-transparent">余白を追加(透明)</button>
+          <button class="preset-btn" data-mode="cover-center">中央を切り抜き</button>
+          <button class="preset-btn" data-mode="manual">自分で調整</button>
+          <button class="preset-btn" data-mode="stretch">そのまま変形</button>
+        </div>
+        <div class="help-text" id="rs-mode-help">余白(白)：元画像はそのまま、足りない部分は白で埋めます。</div>
+      </div>
+
+      <!-- 手動調整モード時のプレビュー&操作 -->
+      <div id="rs-manual-area" style="display:none; margin-top: 20px;">
+        <div class="ctrl-label" style="margin-bottom: 10px;">▼ プレビュー上で画像を動かして枠に合わせてください</div>
+        <div id="rs-manual-canvas-wrap" style="position: relative; background: #1a1a1a; border: 2px solid var(--accent); aspect-ratio: 16/9; overflow: hidden; user-select: none; touch-action: none;">
+          <canvas id="rs-manual-canvas" style="display: block; width: 100%; height: 100%;"></canvas>
+        </div>
+        <div class="help-text" style="margin-top: 8px;">💡 ドラッグで移動 / マウスホイール・ピンチで拡大縮小</div>
+        <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+          <button class="preset-btn" id="rs-manual-fit">枠にフィット</button>
+          <button class="preset-btn" id="rs-manual-cover">枠をカバー</button>
+          <button class="preset-btn" id="rs-manual-reset">位置リセット</button>
+        </div>
+      </div>
+
       <div class="info-row">
         <span>現在のサイズ：<strong id="rs-orig">—</strong></span>
         <button class="action-btn" id="resize-btn">▶ サイズを変更</button>
@@ -887,6 +938,151 @@
       </div>
     </div>
 
+    <!-- テキスト挿入 -->
+    <div class="panel" data-panel="text">
+      <div class="panel-grid">
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="text-input">挿入する文字</label>
+          <input type="text" id="text-input" class="input-field" placeholder="例：くまらぼ" value="くまらぼ" maxlength="50">
+          <div class="help-text">最大50文字まで。改行は自動で折り返されません。</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">文字の大きさ</label>
+          <div class="preset-buttons" id="text-size-presets">
+            <button class="preset-btn" data-size="32">小</button>
+            <button class="preset-btn active" data-size="64">中</button>
+            <button class="preset-btn" data-size="128">大</button>
+            <button class="preset-btn" data-size="200">特大</button>
+          </div>
+          <div class="help-text">画像のサイズに合わせて調整してください。</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">フォントの種類</label>
+          <div class="preset-buttons" id="text-font-presets">
+            <button class="preset-btn active" data-font="'Noto Sans JP', sans-serif">ゴシック</button>
+            <button class="preset-btn" data-font="'Noto Serif JP', serif">明朝</button>
+            <button class="preset-btn" data-font="'Bodoni Moda', serif">英字セリフ</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">書字方向</label>
+          <div class="preset-buttons" id="text-direction-presets">
+            <button class="preset-btn active" data-dir="horizontal">→ 横書き</button>
+            <button class="preset-btn" data-dir="vertical">↓ 縦書き</button>
+          </div>
+          <div class="help-text">縦書きは日本語向け（漢字・かな）。英字は90度回転して縦に並びます。</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">文字の色</label>
+          <div class="preset-buttons">
+            <button class="preset-btn active text-color-btn" data-color="#ffffff" style="background:#fff; color:#333;">白</button>
+            <button class="preset-btn text-color-btn" data-color="#000000" style="background:#000; color:#fff;">黒</button>
+            <button class="preset-btn text-color-btn" data-color="#c8102e" style="background:#c8102e; color:#fff;">赤</button>
+            <button class="preset-btn text-color-btn" data-color="#f5b92e" style="background:#f5b92e; color:#000;">黄</button>
+          </div>
+          <div style="margin-top: 8px;">
+            <label class="ctrl-label" style="font-size: 11px;">カスタム色：
+              <input type="color" id="text-color-custom" value="#ffffff" style="width: 40px; height: 28px; vertical-align: middle;">
+            </label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">文字の位置</label>
+          <div class="preset-buttons" id="text-pos-mode">
+            <button class="preset-btn active" data-mode="preset">9マスから選ぶ</button>
+            <button class="preset-btn" data-mode="free">プレビュー上でドラッグ</button>
+          </div>
+          <div class="preset-buttons" id="text-pos-presets" style="margin-top: 10px;">
+            <button class="preset-btn" data-pos="top-left">↖ 左上</button>
+            <button class="preset-btn" data-pos="top-center">↑ 上中央</button>
+            <button class="preset-btn" data-pos="top-right">↗ 右上</button>
+            <button class="preset-btn" data-pos="middle-left">← 左中</button>
+            <button class="preset-btn active" data-pos="center">● 中央</button>
+            <button class="preset-btn" data-pos="middle-right">→ 右中</button>
+            <button class="preset-btn" data-pos="bottom-left">↙ 左下</button>
+            <button class="preset-btn" data-pos="bottom-center">↓ 下中央</button>
+            <button class="preset-btn" data-pos="bottom-right">↘ 右下</button>
+          </div>
+          <div id="text-free-hint" class="help-text" style="display:none; margin-top: 10px; color: var(--accent);">💡 プレビューの文字を指/マウスでドラッグして好きな位置に動かせます</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label">縁取り（読みやすさUP）</label>
+          <div class="preset-buttons" id="text-stroke-presets">
+            <button class="preset-btn" data-stroke="none">なし</button>
+            <button class="preset-btn active" data-stroke="thin">細め</button>
+            <button class="preset-btn" data-stroke="thick">太め</button>
+          </div>
+          <div class="help-text">写真の上に文字を載せる時は縁取りがあると読みやすくなります。</div>
+        </div>
+      </div>
+
+      <div class="info-row">
+        <span>💡 プレビューで確認してから反映してください</span>
+        <button class="action-btn" id="apply-text">▶ テキストを反映</button>
+      </div>
+    </div>
+
+    <!-- フィルター・色補正 -->
+    <div class="panel" data-panel="filter">
+      <div class="panel-grid">
+        <div class="ctrl-group">
+          <label class="ctrl-label">プリセットフィルター</label>
+          <div class="preset-buttons" id="filter-presets">
+            <button class="preset-btn active" data-filter="none">なし</button>
+            <button class="preset-btn" data-filter="vivid">鮮やか</button>
+            <button class="preset-btn" data-filter="warm">暖色</button>
+            <button class="preset-btn" data-filter="cool">寒色</button>
+            <button class="preset-btn" data-filter="mono">モノクロ</button>
+            <button class="preset-btn" data-filter="sepia">セピア</button>
+            <button class="preset-btn" data-filter="vintage">ヴィンテージ</button>
+            <button class="preset-btn" data-filter="fade">フェード</button>
+          </div>
+          <div class="help-text">ワンタップでお洒落な雰囲気に。SNS投稿前の仕上げに。</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="adj-brightness">明るさ <span id="adj-brightness-val" style="color: var(--accent); font-weight: bold;">100%</span></label>
+          <input type="range" id="adj-brightness" min="0" max="200" value="100" class="range-input">
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="adj-contrast">コントラスト <span id="adj-contrast-val" style="color: var(--accent); font-weight: bold;">100%</span></label>
+          <input type="range" id="adj-contrast" min="0" max="200" value="100" class="range-input">
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="adj-saturate">彩度 <span id="adj-saturate-val" style="color: var(--accent); font-weight: bold;">100%</span></label>
+          <input type="range" id="adj-saturate" min="0" max="200" value="100" class="range-input">
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="adj-blur">ぼかし <span id="adj-blur-val" style="color: var(--accent); font-weight: bold;">0px</span></label>
+          <input type="range" id="adj-blur" min="0" max="20" value="0" class="range-input">
+          <div class="help-text">背景をぼかしたい時に。0で無効。</div>
+        </div>
+
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="adj-hue">色相 <span id="adj-hue-val" style="color: var(--accent); font-weight: bold;">0°</span></label>
+          <input type="range" id="adj-hue" min="-180" max="180" value="0" class="range-input">
+          <div class="help-text">色味を全体的にずらします。マイナスで暖色、プラスで寒色寄りに。</div>
+        </div>
+      </div>
+
+      <div class="info-row">
+        <span>💡 プレビューでリアルタイム確認できます</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="action-btn secondary" id="reset-filter">⟲ リセット</button>
+          <button class="action-btn" id="apply-filter">▶ フィルターを反映</button>
+        </div>
+      </div>
+    </div>
+
     <!-- プレビュー -->
     <div class="preview-section">
       <div class="preview-header">
@@ -946,8 +1142,6 @@
   </div>
 
 </main>
-
-<div class="ad-slot ad-bottom" id="ad-bottom">広告枠 &nbsp;·&nbsp; AdSense</div>
 
 <footer>
   <span class="accent">くまらぼ</span> 画像加工スタジオ &nbsp;·&nbsp; ブラウザの中だけで処理 ／ アップロードした画像はサーバーに送信されません
@@ -1083,6 +1277,20 @@ document.querySelectorAll('.tab').forEach(tab => {
     if (target !== 'transparent') {
       tpPicking = false;
       $('preview-canvas').classList.remove('picking');
+    }
+
+    // フィルタータブから離れたらCSSフィルターをクリア
+    if (target !== 'filter') {
+      $('preview-img').style.filter = '';
+    } else {
+      updateFilterPreview();
+    }
+
+    // テキストタブに切り替えたらプレビュー更新、離れたら元に戻す
+    if (target === 'text') {
+      updateTextPreview();
+    } else if (currentCanvas) {
+      updatePreview();
     }
   });
 });
@@ -1321,6 +1529,10 @@ $('rs-presets').addEventListener('click', (e) => {
     e.target.classList.add('active');
     $('rs-w').value = e.target.dataset.w;
     $('rs-h').value = e.target.dataset.h;
+    // 手動モード時は枠を再初期化
+    if (resizeFitMode === 'manual') {
+      initManualResize();
+    }
   }
 });
 
@@ -1329,14 +1541,302 @@ $('rs-w').addEventListener('input', () => {
     const ratio = currentCanvas.height / currentCanvas.width;
     $('rs-h').value = Math.round($('rs-w').value * ratio);
   }
+  if (resizeFitMode === 'manual') initManualResize();
 });
 $('rs-h').addEventListener('input', () => {
   if ($('rs-lock').checked && currentCanvas) {
     const ratio = currentCanvas.width / currentCanvas.height;
     $('rs-w').value = Math.round($('rs-h').value * ratio);
   }
+  if (resizeFitMode === 'manual') initManualResize();
 });
 
+// ============ サイズ変更：フィットモード ============
+let resizeFitMode = 'pad-white'; // pad-white, pad-black, pad-transparent, cover-center, manual, stretch
+
+const RS_MODE_HELP = {
+  'pad-white':       '余白(白)：元画像はそのまま、足りない部分は白で埋めます。',
+  'pad-black':       '余白(黒)：元画像はそのまま、足りない部分は黒で埋めます。',
+  'pad-transparent': '余白(透明)：元画像はそのまま、足りない部分は透明（PNG保存のみ有効）。',
+  'cover-center':    '中央切り抜き：枠にぴったり収まるように元画像の中央を使い、端を切り取ります。',
+  'manual':          '自分で調整：枠を表示するので、画像を動かして好きな位置に合わせられます。',
+  'stretch':         '⚠️ そのまま変形：画像が引き伸ばされて潰れる可能性があります（非推奨）。'
+};
+
+document.querySelectorAll('#rs-fit-modes .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#rs-fit-modes .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    resizeFitMode = btn.dataset.mode;
+    $('rs-mode-help').textContent = RS_MODE_HELP[resizeFitMode] || '';
+    // 手動調整モードのプレビュー表示切替
+    if (resizeFitMode === 'manual') {
+      $('rs-manual-area').style.display = 'block';
+      setTimeout(() => initManualResize(), 100);
+    } else {
+      $('rs-manual-area').style.display = 'none';
+    }
+  });
+});
+
+// フィット処理
+function resizeWithFit(srcCanvas, targetW, targetH, mode) {
+  const c = document.createElement('canvas');
+  c.width = targetW;
+  c.height = targetH;
+  const ctx = c.getContext('2d');
+
+  if (mode === 'stretch') {
+    // そのまま変形
+    ctx.drawImage(srcCanvas, 0, 0, targetW, targetH);
+    return c;
+  }
+
+  if (mode === 'cover-center') {
+    // 中央切り抜き：targetの比率にcoverするよう拡大して中央
+    const srcAspect = srcCanvas.width / srcCanvas.height;
+    const tgtAspect = targetW / targetH;
+    let sw, sh, sx, sy;
+    if (srcAspect > tgtAspect) {
+      // 元画像の方が横長 → 横を切る
+      sh = srcCanvas.height;
+      sw = srcCanvas.height * tgtAspect;
+      sx = (srcCanvas.width - sw) / 2;
+      sy = 0;
+    } else {
+      sw = srcCanvas.width;
+      sh = srcCanvas.width / tgtAspect;
+      sx = 0;
+      sy = (srcCanvas.height - sh) / 2;
+    }
+    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, targetW, targetH);
+    return c;
+  }
+
+  // pad系（contain）：元画像をtarget内に収めて余白追加
+  let bgColor = null;
+  if (mode === 'pad-white') bgColor = '#ffffff';
+  else if (mode === 'pad-black') bgColor = '#000000';
+  // pad-transparent はbgColor = null（塗らない）
+
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, targetW, targetH);
+  }
+
+  const srcAspect = srcCanvas.width / srcCanvas.height;
+  const tgtAspect = targetW / targetH;
+  let dw, dh, dx, dy;
+  if (srcAspect > tgtAspect) {
+    // 元が横長 → 横をtargetに合わせる
+    dw = targetW;
+    dh = targetW / srcAspect;
+    dx = 0;
+    dy = (targetH - dh) / 2;
+  } else {
+    dh = targetH;
+    dw = targetH * srcAspect;
+    dy = 0;
+    dx = (targetW - dw) / 2;
+  }
+  ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, dx, dy, dw, dh);
+  return c;
+}
+
+// 手動調整モード（パターン3）
+let manualState = {
+  scale: 1,           // 元画像のスケール
+  offsetX: 0,         // canvasのpx座標
+  offsetY: 0,
+  targetW: 1080,
+  targetH: 1080
+};
+
+function initManualResize() {
+  if (!currentCanvas) return;
+  const w = parseInt($('rs-w').value) || 1080;
+  const h = parseInt($('rs-h').value) || 1080;
+  manualState.targetW = w;
+  manualState.targetH = h;
+
+  const wrap = $('rs-manual-canvas-wrap');
+  wrap.style.aspectRatio = `${w} / ${h}`;
+
+  // 初期スケール：枠にcontainでフィット
+  fitManual('contain');
+  renderManualPreview();
+}
+
+function fitManual(mode) {
+  if (!currentCanvas) return;
+  const tw = manualState.targetW;
+  const th = manualState.targetH;
+  const sw = currentCanvas.width;
+  const sh = currentCanvas.height;
+  const srcAspect = sw / sh;
+  const tgtAspect = tw / th;
+  let scale;
+  if (mode === 'contain') {
+    scale = (srcAspect > tgtAspect) ? tw / sw : th / sh;
+  } else {
+    // cover
+    scale = (srcAspect > tgtAspect) ? th / sh : tw / sw;
+  }
+  manualState.scale = scale;
+  manualState.offsetX = (tw - sw * scale) / 2;
+  manualState.offsetY = (th - sh * scale) / 2;
+}
+
+function renderManualPreview() {
+  if (!currentCanvas) return;
+  const canvas = $('rs-manual-canvas');
+  canvas.width = manualState.targetW;
+  canvas.height = manualState.targetH;
+  const ctx = canvas.getContext('2d');
+  // 背景チェッカー（透明枠を分かりやすく）
+  const checkSize = 20;
+  ctx.fillStyle = '#666';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#888';
+  for (let y = 0; y < canvas.height; y += checkSize) {
+    for (let x = 0; x < canvas.width; x += checkSize) {
+      if (((x / checkSize) + (y / checkSize)) % 2 === 0) {
+        ctx.fillRect(x, y, checkSize, checkSize);
+      }
+    }
+  }
+  // 元画像を配置
+  ctx.drawImage(currentCanvas,
+    manualState.offsetX, manualState.offsetY,
+    currentCanvas.width * manualState.scale,
+    currentCanvas.height * manualState.scale);
+}
+
+// 手動調整：ドラッグで移動、ホイールで拡大縮小
+let manualDragging = false;
+let manualDragStart = null;
+
+(function setupManualResize() {
+  const wrap = $('rs-manual-canvas-wrap');
+  if (!wrap) return;
+
+  const startDrag = (e) => {
+    if (!currentCanvas) return;
+    manualDragging = true;
+    const point = getEventPoint(e);
+    manualDragStart = {
+      x: point.x, y: point.y,
+      offsetX: manualState.offsetX, offsetY: manualState.offsetY
+    };
+    e.preventDefault();
+  };
+
+  const moveDrag = (e) => {
+    if (!manualDragging || !manualDragStart) return;
+    const point = getEventPoint(e);
+    const rect = wrap.getBoundingClientRect();
+    // 画面上のピクセル → canvas座標に変換
+    const scaleX = manualState.targetW / rect.width;
+    const scaleY = manualState.targetH / rect.height;
+    manualState.offsetX = manualDragStart.offsetX + (point.x - manualDragStart.x) * scaleX;
+    manualState.offsetY = manualDragStart.offsetY + (point.y - manualDragStart.y) * scaleY;
+    renderManualPreview();
+    e.preventDefault();
+  };
+
+  const endDrag = () => {
+    manualDragging = false;
+    manualDragStart = null;
+  };
+
+  wrap.addEventListener('mousedown', startDrag);
+  document.addEventListener('mousemove', moveDrag);
+  document.addEventListener('mouseup', endDrag);
+  wrap.addEventListener('touchstart', startDrag, { passive: false });
+  document.addEventListener('touchmove', moveDrag, { passive: false });
+  document.addEventListener('touchend', endDrag);
+
+  // ホイールで拡大縮小
+  wrap.addEventListener('wheel', (e) => {
+    if (!currentCanvas) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const newScale = clamp(manualState.scale * delta, 0.1, 10);
+    // ホイール位置を中心にズーム
+    const rect = wrap.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (manualState.targetW / rect.width);
+    const cy = (e.clientY - rect.top) * (manualState.targetH / rect.height);
+    const ratio = newScale / manualState.scale;
+    manualState.offsetX = cx - (cx - manualState.offsetX) * ratio;
+    manualState.offsetY = cy - (cy - manualState.offsetY) * ratio;
+    manualState.scale = newScale;
+    renderManualPreview();
+  }, { passive: false });
+
+  // ピンチズーム（2本指）
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  wrap.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.sqrt(dx * dx + dy * dy);
+      pinchStartScale = manualState.scale;
+      manualDragging = false;
+    }
+  }, { passive: false });
+  wrap.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const newScale = clamp(pinchStartScale * (dist / pinchStartDist), 0.1, 10);
+      // 中心にズーム
+      const rect = wrap.getBoundingClientRect();
+      const cx = manualState.targetW / 2;
+      const cy = manualState.targetH / 2;
+      const ratio = newScale / manualState.scale;
+      manualState.offsetX = cx - (cx - manualState.offsetX) * ratio;
+      manualState.offsetY = cy - (cy - manualState.offsetY) * ratio;
+      manualState.scale = newScale;
+      renderManualPreview();
+    }
+  }, { passive: false });
+})();
+
+// 手動調整のボタン
+const rsManualFitBtn = document.getElementById('rs-manual-fit');
+if (rsManualFitBtn) rsManualFitBtn.addEventListener('click', () => {
+  fitManual('contain');
+  renderManualPreview();
+});
+const rsManualCoverBtn = document.getElementById('rs-manual-cover');
+if (rsManualCoverBtn) rsManualCoverBtn.addEventListener('click', () => {
+  fitManual('cover');
+  renderManualPreview();
+});
+const rsManualResetBtn = document.getElementById('rs-manual-reset');
+if (rsManualResetBtn) rsManualResetBtn.addEventListener('click', () => {
+  fitManual('contain');
+  renderManualPreview();
+});
+
+// 手動モードの結果をCanvasとして取得
+function getManualResultCanvas() {
+  const c = document.createElement('canvas');
+  c.width = manualState.targetW;
+  c.height = manualState.targetH;
+  const ctx = c.getContext('2d');
+  // 背景は透明
+  ctx.drawImage(currentCanvas,
+    manualState.offsetX, manualState.offsetY,
+    currentCanvas.width * manualState.scale,
+    currentCanvas.height * manualState.scale);
+  return c;
+}
+
+// 修正したサイズ変更ボタン
 $('resize-btn').addEventListener('click', () => {
   if (!currentCanvas) return;
   const w = parseInt($('rs-w').value);
@@ -1346,9 +1846,22 @@ $('resize-btn').addEventListener('click', () => {
     return;
   }
   pushHistory();
-  currentCanvas = resizeCanvas(currentCanvas, w, h);
+
+  if (resizeFitMode === 'manual') {
+    currentCanvas = getManualResultCanvas();
+  } else {
+    currentCanvas = resizeWithFit(currentCanvas, w, h, resizeFitMode);
+  }
+
   $('compare-wrap').classList.remove('active');
   $('preview-canvas').style.display = 'flex';
+  $('rs-manual-area').style.display = 'none';
+  // モードをデフォルトに戻す
+  document.querySelectorAll('#rs-fit-modes .preset-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('#rs-fit-modes [data-mode="pad-white"]').classList.add('active');
+  resizeFitMode = 'pad-white';
+  $('rs-mode-help').textContent = RS_MODE_HELP['pad-white'];
+
   updatePreview();
   updateStats();
   showStatus(`サイズ変更が完了：${w}×${h}`);
@@ -1670,6 +2183,466 @@ $('flip-v').addEventListener('click', () => {
   updatePreview(); updateStats();
   showStatus('上下を反転しました');
 });
+
+// ============ テキスト挿入 ============
+let textState = {
+  text: 'くまらぼ',
+  size: 64,
+  font: "'Noto Sans JP', sans-serif",
+  color: '#ffffff',
+  direction: 'horizontal', // 'horizontal' or 'vertical'
+  positionMode: 'preset',  // 'preset' or 'free'
+  position: 'center',      // preset時
+  freeX: 0.5,              // free時の位置（0-1の比率）
+  freeY: 0.5,
+  stroke: 'thin'
+};
+
+// 縦書き時、句読点の位置調整や長音の回転が必要な文字
+const VERTICAL_ROTATE_CHARS = new Set(['ー', '〜', '～', '−', '-', '—']);
+const VERTICAL_SHIFT_CHARS = new Set(['、', '。', '，', '．']);
+const VERTICAL_SMALL_CHARS = new Set(['ゃ', 'ゅ', 'ょ', 'っ', 'ャ', 'ュ', 'ョ', 'ッ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ']);
+
+function drawTextOnCanvas(srcCanvas, state) {
+  const c = document.createElement('canvas');
+  c.width = srcCanvas.width;
+  c.height = srcCanvas.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(srcCanvas, 0, 0);
+
+  ctx.font = `bold ${state.size}px ${state.font}`;
+  ctx.fillStyle = state.color;
+
+  // 縁取り
+  let strokeColor = '#000';
+  if (state.color === '#000000' || state.color === '#000') strokeColor = '#fff';
+  let strokeWidth = 0;
+  if (state.stroke === 'thin') strokeWidth = Math.max(2, state.size * 0.05);
+  else if (state.stroke === 'thick') strokeWidth = Math.max(4, state.size * 0.1);
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = strokeWidth;
+  ctx.lineJoin = 'round';
+
+  if (state.direction === 'vertical') {
+    drawVerticalText(ctx, c.width, c.height, state, strokeWidth);
+  } else {
+    drawHorizontalText(ctx, c.width, c.height, state, strokeWidth);
+  }
+
+  return c;
+}
+
+function drawHorizontalText(ctx, canvasW, canvasH, state, strokeWidth) {
+  const padding = state.size * 0.5;
+  let x, y;
+
+  if (state.positionMode === 'free') {
+    // 自由配置：freeX, freeY は画像中心からの相対位置（0-1）
+    x = state.freeX * canvasW;
+    y = state.freeY * canvasH;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+  } else {
+    // プリセット位置
+    if (state.position.includes('left')) {
+      ctx.textAlign = 'left';
+      x = padding;
+    } else if (state.position.includes('right')) {
+      ctx.textAlign = 'right';
+      x = canvasW - padding;
+    } else {
+      ctx.textAlign = 'center';
+      x = canvasW / 2;
+    }
+
+    if (state.position.includes('top')) {
+      ctx.textBaseline = 'top';
+      y = padding;
+    } else if (state.position.includes('bottom')) {
+      ctx.textBaseline = 'bottom';
+      y = canvasH - padding;
+    } else {
+      ctx.textBaseline = 'middle';
+      y = canvasH / 2;
+    }
+  }
+
+  if (strokeWidth > 0) ctx.strokeText(state.text, x, y);
+  ctx.fillText(state.text, x, y);
+}
+
+function drawVerticalText(ctx, canvasW, canvasH, state, strokeWidth) {
+  // 縦書き：1文字ずつ縦に並べる
+  const chars = Array.from(state.text);
+  const lineHeight = state.size * 1.1;
+  const totalH = chars.length * lineHeight;
+
+  let startX, startY;
+  const padding = state.size * 0.5;
+
+  if (state.positionMode === 'free') {
+    startX = state.freeX * canvasW;
+    startY = state.freeY * canvasH - totalH / 2 + lineHeight / 2;
+  } else {
+    // プリセット位置（縦書きでは「上」を起点に下に並べる）
+    if (state.position.includes('left')) {
+      startX = padding + state.size / 2;
+    } else if (state.position.includes('right')) {
+      startX = canvasW - padding - state.size / 2;
+    } else {
+      startX = canvasW / 2;
+    }
+
+    if (state.position.includes('top')) {
+      startY = padding + lineHeight / 2;
+    } else if (state.position.includes('bottom')) {
+      startY = canvasH - padding - totalH + lineHeight / 2;
+    } else {
+      startY = canvasH / 2 - totalH / 2 + lineHeight / 2;
+    }
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  chars.forEach((ch, i) => {
+    const charX = startX;
+    const charY = startY + i * lineHeight;
+
+    if (VERTICAL_ROTATE_CHARS.has(ch)) {
+      // 長音記号などは90度回転
+      ctx.save();
+      ctx.translate(charX, charY);
+      ctx.rotate(Math.PI / 2);
+      if (strokeWidth > 0) ctx.strokeText(ch, 0, 0);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    } else if (VERTICAL_SHIFT_CHARS.has(ch)) {
+      // 句読点は右上にオフセット
+      const offsetX = state.size * 0.3;
+      const offsetY = -state.size * 0.3;
+      if (strokeWidth > 0) ctx.strokeText(ch, charX + offsetX, charY + offsetY);
+      ctx.fillText(ch, charX + offsetX, charY + offsetY);
+    } else if (VERTICAL_SMALL_CHARS.has(ch)) {
+      // 拗音・小さい文字は少し右上に
+      const offsetX = state.size * 0.1;
+      const offsetY = -state.size * 0.1;
+      if (strokeWidth > 0) ctx.strokeText(ch, charX + offsetX, charY + offsetY);
+      ctx.fillText(ch, charX + offsetX, charY + offsetY);
+    } else {
+      if (strokeWidth > 0) ctx.strokeText(ch, charX, charY);
+      ctx.fillText(ch, charX, charY);
+    }
+  });
+}
+
+// テキストプレビュー（リアルタイム）
+function updateTextPreview() {
+  if (!currentCanvas) return;
+  const tab = document.querySelector('.tab.active');
+  if (!tab || tab.dataset.tab !== 'text') return;
+
+  textState.text = $('text-input').value || '';
+  if (!textState.text) {
+    // テキストが空ならプレビューは元画像
+    updatePreview();
+    return;
+  }
+  const previewCanvas = drawTextOnCanvas(currentCanvas, textState);
+  $('preview-img').src = previewCanvas.toDataURL();
+}
+
+$('text-input').addEventListener('input', updateTextPreview);
+
+// テキストサイズ
+document.querySelectorAll('#text-size-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-size-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.size = parseInt(btn.dataset.size);
+    updateTextPreview();
+  });
+});
+
+// フォント
+document.querySelectorAll('#text-font-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-font-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.font = btn.dataset.font;
+    updateTextPreview();
+  });
+});
+
+// 色プリセット
+document.querySelectorAll('.text-color-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.text-color-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.color = btn.dataset.color;
+    $('text-color-custom').value = btn.dataset.color;
+    updateTextPreview();
+  });
+});
+
+// カスタム色
+$('text-color-custom').addEventListener('input', (e) => {
+  textState.color = e.target.value;
+  document.querySelectorAll('.text-color-btn').forEach(b => b.classList.remove('active'));
+  updateTextPreview();
+});
+
+// 位置
+document.querySelectorAll('#text-pos-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-pos-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.position = btn.dataset.pos;
+    updateTextPreview();
+  });
+});
+
+// 書字方向（縦書き/横書き）
+document.querySelectorAll('#text-direction-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-direction-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.direction = btn.dataset.dir;
+    updateTextPreview();
+  });
+});
+
+// 位置の決め方（プリセット9マス / 自由配置）
+document.querySelectorAll('#text-pos-mode .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-pos-mode .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.positionMode = btn.dataset.mode;
+    if (textState.positionMode === 'free') {
+      $('text-pos-presets').style.display = 'none';
+      $('text-free-hint').style.display = 'block';
+      // 既存のプリセット位置から自由配置の初期座標を計算
+      const posMap = {
+        'top-left': [0.1, 0.1], 'top-center': [0.5, 0.1], 'top-right': [0.9, 0.1],
+        'middle-left': [0.1, 0.5], 'center': [0.5, 0.5], 'middle-right': [0.9, 0.5],
+        'bottom-left': [0.1, 0.9], 'bottom-center': [0.5, 0.9], 'bottom-right': [0.9, 0.9]
+      };
+      const [fx, fy] = posMap[textState.position] || [0.5, 0.5];
+      textState.freeX = fx;
+      textState.freeY = fy;
+    } else {
+      $('text-pos-presets').style.display = '';
+      $('text-free-hint').style.display = 'none';
+    }
+    updateTextPreview();
+  });
+});
+
+// プレビュー上でのテキストドラッグ
+let textDragging = false;
+let textDragStart = null;
+
+function setupTextDrag() {
+  const preview = $('preview-canvas');
+  const img = $('preview-img');
+
+  const startDrag = (e) => {
+    if (textState.positionMode !== 'free') return;
+    const tab = document.querySelector('.tab.active');
+    if (!tab || tab.dataset.tab !== 'text') return;
+    if (!currentCanvas || !textState.text) return;
+    textDragging = true;
+    const point = getEventPoint(e);
+    textDragStart = { x: point.x, y: point.y, freeX: textState.freeX, freeY: textState.freeY };
+    e.preventDefault();
+  };
+
+  const moveDrag = (e) => {
+    if (!textDragging || !textDragStart) return;
+    const point = getEventPoint(e);
+    const rect = img.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dx = (point.x - textDragStart.x) / rect.width;
+    const dy = (point.y - textDragStart.y) / rect.height;
+    textState.freeX = clamp(textDragStart.freeX + dx, 0, 1);
+    textState.freeY = clamp(textDragStart.freeY + dy, 0, 1);
+    updateTextPreview();
+    e.preventDefault();
+  };
+
+  const endDrag = () => {
+    textDragging = false;
+    textDragStart = null;
+  };
+
+  preview.addEventListener('mousedown', startDrag);
+  document.addEventListener('mousemove', moveDrag);
+  document.addEventListener('mouseup', endDrag);
+  preview.addEventListener('touchstart', startDrag, { passive: false });
+  document.addEventListener('touchmove', moveDrag, { passive: false });
+  document.addEventListener('touchend', endDrag);
+}
+setupTextDrag();
+
+// 縁取り
+document.querySelectorAll('#text-stroke-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#text-stroke-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    textState.stroke = btn.dataset.stroke;
+    updateTextPreview();
+  });
+});
+
+// テキスト焼き込み
+$('apply-text').addEventListener('click', () => {
+  if (!currentCanvas) {
+    showStatus('画像を読み込んでください');
+    return;
+  }
+  if (!textState.text) {
+    showStatus('文字を入力してください');
+    return;
+  }
+  pushHistory();
+  currentCanvas = drawTextOnCanvas(currentCanvas, textState);
+  updatePreview();
+  updateStats();
+  showStatus('テキストを反映しました');
+});
+
+// ============ フィルター・色補正 ============
+let filterState = {
+  preset: 'none',
+  brightness: 100,
+  contrast: 100,
+  saturate: 100,
+  blur: 0,
+  hue: 0
+};
+
+const filterPresets = {
+  none:    { brightness: 100, contrast: 100, saturate: 100, blur: 0, hue: 0 },
+  vivid:   { brightness: 105, contrast: 115, saturate: 140, blur: 0, hue: 0 },
+  warm:    { brightness: 105, contrast: 105, saturate: 110, blur: 0, hue: -15 },
+  cool:    { brightness: 100, contrast: 105, saturate: 95,  blur: 0, hue: 15 },
+  mono:    { brightness: 100, contrast: 110, saturate: 0,   blur: 0, hue: 0 },
+  sepia:   { brightness: 100, contrast: 105, saturate: 60,  blur: 0, hue: -30 },
+  vintage: { brightness: 95,  contrast: 90,  saturate: 70,  blur: 0, hue: -10 },
+  fade:    { brightness: 110, contrast: 85,  saturate: 80,  blur: 0, hue: 0 }
+};
+
+function buildFilterCSS(state) {
+  return `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%) blur(${state.blur}px) hue-rotate(${state.hue}deg)`;
+}
+
+function applyFilterToCanvas(srcCanvas, state) {
+  const c = document.createElement('canvas');
+  c.width = srcCanvas.width;
+  c.height = srcCanvas.height;
+  const ctx = c.getContext('2d');
+  ctx.filter = buildFilterCSS(state);
+  ctx.drawImage(srcCanvas, 0, 0);
+  return c;
+}
+
+function updateFilterPreview() {
+  if (!currentCanvas) return;
+  const tab = document.querySelector('.tab.active');
+  if (!tab || tab.dataset.tab !== 'filter') return;
+
+  // プレビューはCSS filterで軽量にリアルタイム表示
+  const img = $('preview-img');
+  img.style.filter = buildFilterCSS(filterState);
+}
+
+// プリセットボタン
+document.querySelectorAll('#filter-presets .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#filter-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const preset = filterPresets[btn.dataset.filter];
+    Object.assign(filterState, preset);
+    // スライダーの値も同期
+    $('adj-brightness').value = filterState.brightness;
+    $('adj-contrast').value = filterState.contrast;
+    $('adj-saturate').value = filterState.saturate;
+    $('adj-blur').value = filterState.blur;
+    $('adj-hue').value = filterState.hue;
+    $('adj-brightness-val').textContent = filterState.brightness + '%';
+    $('adj-contrast-val').textContent = filterState.contrast + '%';
+    $('adj-saturate-val').textContent = filterState.saturate + '%';
+    $('adj-blur-val').textContent = filterState.blur + 'px';
+    $('adj-hue-val').textContent = filterState.hue + '°';
+    updateFilterPreview();
+  });
+});
+
+// スライダー
+['brightness', 'contrast', 'saturate', 'blur', 'hue'].forEach(prop => {
+  const slider = $('adj-' + prop);
+  const valLabel = $('adj-' + prop + '-val');
+  if (!slider) return;
+  slider.addEventListener('input', (e) => {
+    filterState[prop] = parseInt(e.target.value);
+    const unit = prop === 'blur' ? 'px' : (prop === 'hue' ? '°' : '%');
+    valLabel.textContent = filterState[prop] + unit;
+    // プリセットの選択を解除
+    document.querySelectorAll('#filter-presets .preset-btn').forEach(b => b.classList.remove('active'));
+    $('filter-presets').querySelector('[data-filter="none"]')?.classList.add('active');
+    updateFilterPreview();
+  });
+});
+
+// リセット
+$('reset-filter').addEventListener('click', () => {
+  Object.assign(filterState, filterPresets.none);
+  $('adj-brightness').value = 100;
+  $('adj-contrast').value = 100;
+  $('adj-saturate').value = 100;
+  $('adj-blur').value = 0;
+  $('adj-hue').value = 0;
+  $('adj-brightness-val').textContent = '100%';
+  $('adj-contrast-val').textContent = '100%';
+  $('adj-saturate-val').textContent = '100%';
+  $('adj-blur-val').textContent = '0px';
+  $('adj-hue-val').textContent = '0°';
+  document.querySelectorAll('#filter-presets .preset-btn').forEach(b => b.classList.remove('active'));
+  $('filter-presets').querySelector('[data-filter="none"]').classList.add('active');
+  $('preview-img').style.filter = '';
+  updatePreview();
+  showStatus('フィルター設定をリセットしました');
+});
+
+// 焼き込み
+$('apply-filter').addEventListener('click', () => {
+  if (!currentCanvas) {
+    showStatus('画像を読み込んでください');
+    return;
+  }
+  pushHistory();
+  currentCanvas = applyFilterToCanvas(currentCanvas, filterState);
+  $('preview-img').style.filter = '';  // CSSフィルターを解除（Canvasに焼き込み済み）
+  // 状態リセット
+  Object.assign(filterState, filterPresets.none);
+  $('adj-brightness').value = 100;
+  $('adj-contrast').value = 100;
+  $('adj-saturate').value = 100;
+  $('adj-blur').value = 0;
+  $('adj-hue').value = 0;
+  $('adj-brightness-val').textContent = '100%';
+  $('adj-contrast-val').textContent = '100%';
+  $('adj-saturate-val').textContent = '100%';
+  $('adj-blur-val').textContent = '0px';
+  $('adj-hue-val').textContent = '0°';
+  document.querySelectorAll('#filter-presets .preset-btn').forEach(b => b.classList.remove('active'));
+  $('filter-presets').querySelector('[data-filter="none"]').classList.add('active');
+  updatePreview();
+  updateStats();
+  showStatus('フィルター・色補正を反映しました');
+});
+
+// タブ切替時の追加処理は既存の「タブ切り替え」セクションに統合済み
 
 // ============ 背景透過 ============
 
